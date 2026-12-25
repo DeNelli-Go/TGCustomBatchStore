@@ -265,6 +265,45 @@ try {
   check("a batch reports the whole set", !!batchDone, JSON.stringify(edits().slice(-2)));
   check("a flood wait is retried instead of dropping the message", copies().length - copiesBeforeBatch >= 4, String(copies().length - copiesBeforeBatch));
 
+  await push(textMessage(1001, 1001, "/upload"));
+  await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("What is the show called")));
+  await push(textMessage(1001, 1001, "Breaking Bad"));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Season number for")));
+  await push(textMessage(1001, 1001, "1"));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Episode number in")));
+  await push(textMessage(1001, 1001, "1"));
+  const qualityAsk = await waitFor(() => sent().find((m) => m.text && m.text.includes("Quality for")));
+  check("upload asks season, episode then quality", !!qualityAsk && JSON.stringify(qualityAsk.reply_markup || {}).includes("uq:720p"), JSON.stringify(qualityAsk && qualityAsk.reply_markup));
+  await push(callback(1001, 1001, "uq:720p", 55));
+  const fileAsk = await waitFor(() => sent().find((m) => m.text && m.text.includes("Now send the file")));
+  check("upload then asks for the file", !!fileAsk, JSON.stringify(lastSentTo(1001)));
+  await push({ message: { message_id: 6100, date: 1, chat: { id: 1001, type: "private" }, from: { id: 1001, first_name: "Admin" }, video: { file_id: "v1", duration: 10, width: 1, height: 1 } } });
+  const saved = await waitFor(() => sent().find((m) => m.text && m.text.includes("Saved")));
+  check("the file is stored under the path and a show link comes back", !!saved && /start=/.test(saved.text), JSON.stringify(lastSentTo(1001)));
+  const showToken = saved ? (saved.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
+  const stateAfterUpload = state();
+  check("the catalog holds the file at show/season/episode/quality", !!(stateAfterUpload.catalog["breaking-bad"] || {}).seasons, JSON.stringify(stateAfterUpload.catalog).slice(0, 200));
+
+  await push(textMessage(4004, 4004, "/start " + showToken));
+  const seasonMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("season(s). Pick one")));
+  check("a show link asks for the season first", !!seasonMenu && JSON.stringify(seasonMenu.reply_markup || {}).includes("ss:breaking-bad:1"), JSON.stringify(seasonMenu && seasonMenu.reply_markup));
+  await push(callback(4004, 4004, "ss:breaking-bad:1", 66));
+  const episodeMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("episode(s). Pick one")));
+  check("the season asks for the episode", !!episodeMenu && JSON.stringify(episodeMenu.reply_markup || {}).includes("se:breaking-bad:1:1"), JSON.stringify(episodeMenu && episodeMenu.reply_markup));
+  await push(callback(4004, 4004, "se:breaking-bad:1:1", 66));
+  const qualityMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("Pick a quality")));
+  check("the episode asks for the quality", !!qualityMenu && JSON.stringify(qualityMenu.reply_markup || {}).includes("sq:breaking-bad:1:1:720p"), JSON.stringify(qualityMenu && qualityMenu.reply_markup));
+  const beforeShow = copies().length;
+  await push(callback(4004, 4004, "sq:breaking-bad:1:1:720p", 66));
+  const gated = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("Join first")));
+  check("the join check happens at the last step", !!gated && copies().length === beforeShow, JSON.stringify(lastSentTo(4004)));
+  await push({ chat_join_request: { chat: { id: -1005555, type: "channel", title: "Join" }, from: { id: 4004, first_name: "U4004" }, date: 1 } });
+  await sleep(300);
+  check("a pending join request is recorded instead of approved", JSON.parse(readFileSync(statePath, "utf8")).requests["-1005555:4004"] !== undefined);
+  await push(callback(4004, 4004, "sq:breaking-bad:1:1:720p", 66));
+  await waitFor(() => copies().length > beforeShow);
+  check("after joining, the last step sends the file itself", copies().some((c) => String(c.chat_id) === "4004"), JSON.stringify(copies().slice(-2)));
+
   await push(textMessage(3003, 3003, "/genlink"));
   const refused = await waitFor(() => sent().find((m) => String(m.chat_id) === "3003" && m.text && m.text.includes("Only an admin")));
   check("a visitor cannot create links", !!refused, JSON.stringify(lastSentTo(3003)));

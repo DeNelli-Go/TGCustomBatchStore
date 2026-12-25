@@ -1,0 +1,131 @@
+module catalog;
+
+import "store.moss" as store;
+
+fn clean(title) {
+  let text = lower(trim(title));
+  text = replace(text, " ", "-");
+  text = replace(text, ".", "");
+  text = replace(text, ",", "");
+  text = replace(text, "/", "-");
+  if (len(text) > 16) {
+    text = slice(text, 0, 16);
+  }
+  return text;
+}
+
+export fn slug_for(title) {
+  let base = clean(title);
+  let taken = store.catalog()[base];
+  if (taken == nil) {
+    return base;
+  }
+  let n = 2;
+  while (store.catalog()[base + "-" + str(n)] != nil) {
+    n = n + 1;
+  }
+  return base + "-" + str(n);
+}
+
+export fn ensure(slug, title) {
+  let shows = store.catalog();
+  if (shows[slug] == nil) {
+    shows[slug] = { title: title, seasons: {} };
+    store.save();
+  }
+  return shows[slug];
+}
+
+export fn show(slug) {
+  return store.catalog()[slug];
+}
+
+export fn add_file(slug, season, episode, quality, chat, message) {
+  let entry = ensure(slug, slug);
+  let season_key = str(season);
+  if (entry.seasons[season_key] == nil) {
+    entry.seasons[season_key] = {};
+  }
+  let season_map = entry.seasons[season_key];
+  let episode_key = str(episode);
+  if (season_map[episode_key] == nil) {
+    season_map[episode_key] = {};
+  }
+  let quality_map = season_map[episode_key];
+  quality_map[quality] = { chat: chat, message: message };
+  store.save();
+  return nil;
+}
+
+export fn seasons(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  let found = keys(entry.seasons);
+  return sort(found);
+}
+
+export fn episodes(slug, season) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  let season_map = entry.seasons[str(season)];
+  if (season_map == nil) {
+    return [];
+  }
+  return sort(keys(season_map));
+}
+
+export fn qualities(slug, season, episode) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  let season_map = entry.seasons[str(season)];
+  if (season_map == nil) {
+    return [];
+  }
+  let quality_map = season_map[str(episode)];
+  if (quality_map == nil) {
+    return [];
+  }
+  return sort(keys(quality_map));
+}
+
+export fn file_at(slug, season, episode, quality) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return nil;
+  }
+  let season_map = entry.seasons[str(season)];
+  if (season_map == nil) {
+    return nil;
+  }
+  let quality_map = season_map[str(episode)];
+  if (quality_map == nil) {
+    return nil;
+  }
+  return quality_map[quality];
+}
+
+export fn title_of(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return slug;
+  }
+  return entry.title;
+}
+
+export fn count_files(slug) {
+  let total = 0;
+  let season_list = seasons(slug);
+  for (season in season_list) {
+    let episode_list = episodes(slug, season);
+    for (episode in episode_list) {
+      total = total + len(qualities(slug, season, episode));
+    }
+  }
+  return total;
+}

@@ -31,7 +31,7 @@ if (token == nil) {
   print("store is listening as @" + tg.username());
   register();
   while (true) {
-    let updates = tg.call("getUpdates", { offset: offset, timeout: 20, allowed_updates: ["message", "callback_query"] });
+    let updates = tg.call("getUpdates", { offset: offset, timeout: 20, allowed_updates: ["message", "callback_query", "chat_join_request"] });
     if (is_err(updates)) {
       failures = failures + 1;
       let wait = 2000 * failures;

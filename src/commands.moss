@@ -6,6 +6,9 @@ import "links.moss" as links;
 import "texts.moss" as texts;
 import "autodel.moss" as autodel;
 import "panel.moss" as panel;
+import "catalog.moss" as catalog;
+
+let upload_state = {};
 
 fn first_word(text) {
   let words = split(trim(text), " ");
@@ -48,9 +51,13 @@ fn invite_for(entry) {
 fn blocked_channels(user) {
   let blocked = [];
   for (entry in store.fsub()) {
-    if (tg.member_status(entry.id, user) != "member") {
-      push(blocked, entry);
+    if (tg.member_status(entry.id, user) == "member") {
+      continue;
     }
+    if (store.has_request(entry.id, user)) {
+      continue;
+    }
+    push(blocked, entry);
   }
   return blocked;
 }
@@ -159,6 +166,237 @@ fn batch_menu(chat, token, data) {
   return nil;
 }
 
+fn show_link(slug) {
+  return "https://t.me/" + tg.username() + "?start=" + links.encode_show(slug);
+}
+
+fn seasons_view(chat, slug) {
+  if (catalog.show(slug) == nil) {
+    tg.send(chat, texts.show_missing(), nil, nil, nil);
+    return nil;
+  }
+  let list = catalog.seasons(slug);
+  if (len(list) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let rows = [];
+  let row = [];
+  for (season in list) {
+    push(row, tg.button("Season " + season, "ss:" + slug + ":" + season));
+    if (len(row) == 3) {
+      push(rows, row);
+      row = [];
+    }
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  tg.send(chat, texts.seasons_menu(catalog.title_of(slug), len(list)), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn episodes_view(chat, slug, season) {
+  let list = catalog.episodes(slug, season);
+  if (len(list) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let rows = [];
+  let row = [];
+  for (episode in list) {
+    push(row, tg.button(str(episode), "se:" + slug + ":" + season + ":" + episode));
+    if (len(row) == 6) {
+      push(rows, row);
+      row = [];
+    }
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  tg.send(chat, texts.episodes_menu(catalog.title_of(slug), season, len(list)), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn qualities_view(chat, slug, season, episode) {
+  let list = catalog.qualities(slug, season, episode);
+  if (len(list) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let rows = [];
+  let row = [];
+  for (quality in list) {
+    push(row, tg.button(quality, "sq:" + slug + ":" + season + ":" + episode + ":" + quality));
+    if (len(row) == 3) {
+      push(rows, row);
+      row = [];
+    }
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  tg.send(chat, texts.quality_menu(catalog.title_of(slug), season, episode), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn deliver_file(chat, slug, season, episode, quality, user) {
+  let blocked = blocked_channels(user);
+  if (len(blocked) > 0) {
+    let rows = [];
+    for (entry in blocked) {
+      push(rows, [tg.url_button("Join " + entry.title, invite_for(entry))]);
+    }
+    tg.send(chat, texts.join_first(), tg.keyboard(rows), nil, nil);
+    return nil;
+  }
+  let file = catalog.file_at(slug, season, episode, quality);
+  if (file == nil) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let minutes = store.get("autodelete");
+  let copied = tg.copy(chat, file.chat, file.message, store.get("protect"), store.get("silent"));
+  if (is_err(copied)) {
+    tg.send(chat, texts.store_failed(error_of(copied)), nil, nil, nil);
+    return nil;
+  }
+  autodel.schedule(chat, unwrap(copied).message_id, minutes);
+  return nil;
+}
+
+fn show_callback(query) {
+  let parts = split(query.data, ":");
+  let message = query.message;
+  if (message == nil) {
+    return nil;
+  }
+  let chat = message.chat.id;
+  let user = 0;
+  if (query.from != nil) {
+    user = query.from.id;
+  }
+  if (len(parts) < 2) {
+    tg.answer_callback(query.id, "That is not a link of mine.");
+    return nil;
+  }
+  let head = parts[0];
+  let slug = parts[1];
+  if (head == "ss" and len(parts) >= 3) {
+    tg.answer_callback(query.id, nil);
+    episodes_view(chat, slug, parts[2]);
+    return nil;
+  }
+  if (head == "se" and len(parts) >= 4) {
+    tg.answer_callback(query.id, nil);
+    qualities_view(chat, slug, parts[2], parts[3]);
+    return nil;
+  }
+  if (head == "sq" and len(parts) >= 5) {
+    tg.answer_callback(query.id, "Sending.");
+    deliver_file(chat, slug, parts[2], parts[3], parts[4], user);
+    return nil;
+  }
+  tg.answer_callback(query.id, "That is not a link of mine.");
+  return nil;
+}
+
+fn upload_start(chat, user) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  upload_state[str(user)] = { step: "title", title: "", slug: "", season: 0, episode: 0, quality: "" };
+  tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+  return nil;
+}
+
+fn upload_input(chat, user, message) -> bool {
+  let state = upload_state[str(user)];
+  if (state == nil) {
+    return false;
+  }
+  if (state.step == "title") {
+    if (message.text == nil) {
+      tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+      return true;
+    }
+    let title = trim(message.text);
+    state.title = title;
+    state.slug = catalog.slug_for(title);
+    state.step = "season";
+    upload_state[str(user)] = state;
+    tg.send(chat, texts.upload_ask_season(title), nil, nil, nil);
+    return true;
+  }
+  if (state.step == "season" or state.step == "episode") {
+    let number = parse_number(trim(str(message.text)));
+    if (is_err(number)) {
+      tg.send(chat, texts.upload_bad_number(), nil, nil, nil);
+      return true;
+    }
+    if (state.step == "season") {
+      state.season = unwrap(number);
+      state.step = "episode";
+      upload_state[str(user)] = state;
+      tg.send(chat, texts.upload_ask_episode(state.title, state.season), nil, nil, nil);
+      return true;
+    }
+    state.episode = unwrap(number);
+    state.step = "quality";
+    upload_state[str(user)] = state;
+    let rows = [[tg.button("480p", "uq:480p"), tg.button("720p", "uq:720p"), tg.button("1080p", "uq:1080p")]];
+    tg.send(chat, texts.upload_ask_quality(state.title, state.season, state.episode), tg.keyboard(rows), nil, nil);
+    return true;
+  }
+  if (state.step == "file") {
+    let store_channel = store.get("store_channel");
+    if (store_channel == 0) {
+      tg.send(chat, texts.need_store_channel(), nil, nil, nil);
+      return true;
+    }
+    let copied = tg.copy(store_channel, chat, message.message_id, nil, nil);
+    if (is_err(copied)) {
+      tg.send(chat, texts.store_failed(error_of(copied)), nil, nil, nil);
+      return true;
+    }
+    catalog.ensure(state.slug, state.title);
+    catalog.add_file(state.slug, state.season, state.episode, state.quality, store_channel, unwrap(copied).message_id);
+    upload_state[str(user)] = nil;
+    let label = state.title + " " + str(state.season) + "x" + str(state.episode) + " " + state.quality;
+    tg.send(chat, texts.upload_saved(label, show_link(state.slug)), nil, nil, nil);
+    return true;
+  }
+  return false;
+}
+
+fn upload_callback(query) {
+  let parts = split(query.data, ":");
+  let user = 0;
+  if (query.from != nil) {
+    user = query.from.id;
+  }
+  let message = query.message;
+  if (message == nil) {
+    return nil;
+  }
+  let state = upload_state[str(user)];
+  if (state == nil or state.step != "quality") {
+    tg.answer_callback(query.id, "Start again with /upload.");
+    return nil;
+  }
+  if (len(parts) < 2) {
+    tg.answer_callback(query.id, "Pick a quality.");
+    return nil;
+  }
+  state.quality = parts[1];
+  state.step = "file";
+  upload_state[str(user)] = state;
+  tg.answer_callback(query.id, state.quality);
+  tg.send(message.chat.id, texts.upload_ask_file(state.title, state.season, state.episode, state.quality), nil, nil, nil);
+  return nil;
+}
+
 fn deliver(chat, token, user) {
   let decoded = links.decode(token);
   if (is_err(decoded)) {
@@ -166,6 +404,10 @@ fn deliver(chat, token, user) {
     return nil;
   }
   let data = unwrap(decoded);
+  if (data.kind == "show") {
+    seasons_view(chat, data.slug);
+    return nil;
+  }
   let blocked = blocked_channels(user);
   if (len(blocked) > 0) {
     tg.send(chat, texts.join_first(), fsub_markup(blocked, token), nil, nil);
@@ -365,6 +607,10 @@ fn route(chat, message, user, text) {
     batch(chat, user, args);
     return nil;
   }
+  if (name == "/upload") {
+    upload_start(chat, user);
+    return nil;
+  }
   if (name == "/id") {
     id_command(chat, message);
     return nil;
@@ -438,8 +684,23 @@ fn batch_callback(query) {
 }
 
 export fn handle(update) {
+  if (update.chat_join_request != nil) {
+    let request = update.chat_join_request;
+    if (request.chat != nil and request.from != nil) {
+      store.record_request(request.chat.id, request.from.id);
+    }
+    return nil;
+  }
   if (update.callback_query != nil) {
     let query = update.callback_query;
+    if (query.data != nil and (slice(query.data, 0, 3) == "ss:" or slice(query.data, 0, 3) == "se:" or slice(query.data, 0, 3) == "sq:")) {
+      show_callback(query);
+      return nil;
+    }
+    if (query.data != nil and slice(query.data, 0, 3) == "uq:") {
+      upload_callback(query);
+      return nil;
+    }
     if (query.data != nil and is_batch_action(query.data)) {
       batch_callback(query);
       return nil;
@@ -460,6 +721,9 @@ export fn handle(update) {
     user = message.from.id;
   }
   if (panel.take_input(chat.id, user, message)) {
+    return nil;
+  }
+  if (upload_input(chat.id, user, message)) {
     return nil;
   }
   if (message.text != nil) {

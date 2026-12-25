@@ -102,3 +102,51 @@ export fn link_log(url, count, user) {
 export fn open_log(url, user, sent) {
   return "<b>Link opened</b>\n<code>" + url + "</code>\nby <code>" + str(user) + "</code>, " + str(sent) + " sent";
 }
+
+export fn seasons_menu(title, count) {
+  return "<b>" + title + "</b>\n" + str(count) + " season(s). Pick one.";
+}
+
+export fn episodes_menu(title, season, count) {
+  return "<b>" + title + "</b>\nSeason " + season + ", " + str(count) + " episode(s). Pick one.";
+}
+
+export fn quality_menu(title, season, episode) {
+  return "<b>" + title + "</b>\nSeason " + season + ", episode " + episode + ". Pick a quality.";
+}
+
+export fn show_missing() {
+  return "That show is not in the catalog yet.";
+}
+
+export fn upload_ask_title() {
+  return "What is the show called? Send the name.";
+}
+
+export fn upload_ask_season(title) {
+  return "Season number for <b>" + title + "</b>? Send a number.";
+}
+
+export fn upload_ask_episode(title, season) {
+  return "Episode number in <b>" + title + "</b> season " + season + "? Send a number.";
+}
+
+export fn upload_ask_quality(title, season, episode) {
+  return "Quality for <b>" + title + "</b> " + season + "x" + episode + "?";
+}
+
+export fn upload_ask_file(title, season, episode, quality) {
+  return "Now send the file for <b>" + title + "</b> " + season + "x" + episode + " " + quality + ".";
+}
+
+export fn upload_saved(title, url) {
+  return "<b>Saved</b>\n" + title + "\n<code>" + url + "</code>\n<a href=\"" + url + "\">Tap to open</a>";
+}
+
+export fn upload_bad_number() {
+  return "Send a plain number, like 1.";
+}
+
+export fn nothing_here() {
+  return "There is nothing here yet.";
+}

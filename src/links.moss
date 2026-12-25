@@ -17,6 +17,14 @@ export fn encode(chat, first, last) {
   return token;
 }
 
+export fn encode_show(slug) {
+  let token = base64_encode(bytes_from_text("show_" + slug));
+  token = replace(token, "+", "-");
+  token = replace(token, "/", "_");
+  token = replace(token, "=", "");
+  return token;
+}
+
 export fn decode(token) -> result<any> {
   if (len(token) == 0) {
     return err("empty link");
@@ -32,6 +40,9 @@ export fn decode(token) -> result<any> {
     return err("that link is not readable");
   }
   let raw = unwrap(text);
+  if (contains(raw, "show_")) {
+    return ok({ kind: "show", slug: slice(raw, 5, len(raw)) });
+  }
   if (!contains(raw, "copy_")) {
     return err("that link was made by another bot");
   }
@@ -50,7 +61,7 @@ export fn decode(token) -> result<any> {
   if (last_id < first_id) {
     return err("that link runs backwards");
   }
-  return ok({ chat: unwrap(chat), start: first_id, end: last_id });
+  return ok({ kind: "copy", chat: unwrap(chat), start: first_id, end: last_id });
 }
 
 export fn fix_chat(id) {

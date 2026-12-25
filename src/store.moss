@@ -33,7 +33,7 @@ fn numbers_from(text) {
 }
 
 fn fresh() {
-  let made = { version: 1, settings: defaults(), links: {}, pending: [] };
+  let made = { version: 1, settings: defaults(), links: {}, pending: [], catalog: {}, requests: {} };
   let admins = env("ADMIN_IDS");
   if (admins != nil) {
     made.settings.admins = numbers_from(admins);
@@ -105,6 +105,12 @@ export fn boot() {
   }
   if (state.pending == nil) {
     state.pending = [];
+  }
+  if (state.catalog == nil) {
+    state.catalog = {};
+  }
+  if (state.requests == nil) {
+    state.requests = {};
   }
   return nil;
 }
@@ -200,6 +206,20 @@ export fn remove_fsub_at(index) {
   state.settings.fsub = kept;
   save();
   return nil;
+}
+
+export fn record_request(chat, user) {
+  state.requests[str(chat) + ":" + str(user)] = clock();
+  save();
+  return nil;
+}
+
+export fn has_request(chat, user) {
+  return state.requests[str(chat) + ":" + str(user)] != nil;
+}
+
+export fn catalog() {
+  return state.catalog;
 }
 
 export fn links() {
