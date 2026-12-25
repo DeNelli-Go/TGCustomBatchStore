@@ -1,5 +1,5 @@
 let project = {
-  name: "moss-store",
+  name: "TGCustomBatchStore",
   version: "0.1.0",
   dependencies: {}
 };

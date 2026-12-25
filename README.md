@@ -1,8 +1,8 @@
-<p align="center"><img src="logo.svg" alt="Moss Store" width="128" height="128"></p>
+<p align="center"><img src="logo.svg" alt="TGCustomBatchStore" width="128" height="128"></p>
 
-<h1 align="center">Moss Store</h1>
+<h1 align="center">TGCustomBatchStore</h1>
 
-<p align="center">A Telegram file store written in <a href="https://github.com/shamilhabeebnelli/moss">moss</a>. Keep a message, hand out a link that does not expire, and change every setting from inside the bot.</p>
+<p align="center">TGCustomBatchStore, a Telegram file store written in <a href="https://github.com/shamilhabeebnelli/moss">moss</a>. Keep a message, hand out a link that does not expire, and change every setting from inside the bot.</p>
 
 <p align="center"><a href="https://t.me/mossstore_nelli_bot">@mossstore_nelli_bot</a></p>
 
