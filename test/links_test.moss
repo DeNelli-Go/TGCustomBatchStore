@@ -37,6 +37,23 @@ test("a short channel id gets the -100 prefix once", fn () {
   assert_equal(links.fix_chat(-1001234567), -1001234567);
 });
 
+test("a plain group id keeps the id it was given", fn () {
+  assert_equal(links.fix_chat(-5406024282), -5406024282);
+  assert_equal(links.fix_chat(-5963665869), -5963665869);
+});
+
+test("a t.me/c link keeps a plain group id and prefixes a supergroup number", fn () {
+  let plain = links.parse_post_link("https://t.me/c/-5406024282/66");
+  assert_true(is_ok(plain));
+  assert_equal(links.fix_chat(num(unwrap(plain).chat)), -5406024282);
+  let bare = links.parse_post_link("https://t.me/c/1234567890/66");
+  assert_true(is_ok(bare));
+  assert_equal(links.fix_chat(num(unwrap(bare).chat)), -1001234567890);
+  let super = links.parse_post_link("https://t.me/c/-1001234567890/66");
+  assert_true(is_ok(super));
+  assert_equal(links.fix_chat(num(unwrap(super).chat)), -1001234567890);
+});
+
 test("a post link gives its channel and message", fn () {
   let parsed = links.parse_post_link("https://t.me/c/123456789/69");
   assert_true(is_ok(parsed));

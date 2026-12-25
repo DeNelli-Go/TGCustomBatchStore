@@ -66,11 +66,8 @@ export fn decode(token) -> result<any> {
 
 export fn fix_chat(id) {
   let text = str(id);
-  if (contains(text, "-100")) {
+  if (slice(text, 0, 1) == "-") {
     return id;
-  }
-  if (contains(text, "-")) {
-    return num("-100" + slice(text, 1, len(text)));
   }
   return num("-100" + text);
 }
