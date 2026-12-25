@@ -1,0 +1,328 @@
+module commands;
+
+import "store.moss" as store;
+import "tg.moss" as tg;
+import "links.moss" as links;
+import "texts.moss" as texts;
+import "autodel.moss" as autodel;
+import "panel.moss" as panel;
+
+fn first_word(text) {
+  let words = split(trim(text), " ");
+  return words[0];
+}
+
+fn args_of(text) {
+  let words = split(trim(text), " ");
+  let rest = [];
+  let index = 0;
+  for (word in words) {
+    if (index > 0) {
+      push(rest, word);
+    }
+    index = index + 1;
+  }
+  return rest;
+}
+
+fn command_name(word) {
+  let head = lower(word);
+  let parts = split(head, "@");
+  return parts[0];
+}
+
+fn invite_for(entry) {
+  let answer = tg.get_chat(entry.id);
+  if (is_ok(answer)) {
+    let chat = unwrap(answer);
+    if (chat.invite_link != nil) {
+      return str(chat.invite_link);
+    }
+    if (chat.username != nil) {
+      return "https://t.me/" + str(chat.username);
+    }
+  }
+  return "https://t.me/" + tg.username();
+}
+
+fn blocked_channels(user) {
+  let blocked = [];
+  for (entry in store.fsub()) {
+    if (tg.member_status(entry.id, user) != "member") {
+      push(blocked, entry);
+    }
+  }
+  return blocked;
+}
+
+fn fsub_markup(blocked, token) {
+  let rows = [];
+  for (entry in blocked) {
+    push(rows, [tg.url_button("Join " + entry.title, invite_for(entry))]);
+  }
+  push(rows, [tg.url_button("Retry", "https://t.me/" + tg.username() + "?start=" + token)]);
+  return tg.keyboard(rows);
+}
+
+fn log_link(user, url, count) {
+  let log_channel = store.get("log_channel");
+  if (log_channel == 0) {
+    return nil;
+  }
+  tg.send(log_channel, texts.link_log(url, count, user), nil, nil, nil);
+  return nil;
+}
+
+fn make_link(chat, source, first, last, user) {
+  let token = links.encode(source, first, last);
+  store.add_link(token, { chat: source, start: first, end: last, by: user, at: clock(), opens: 0 });
+  let url = "https://t.me/" + tg.username() + "?start=" + token;
+  tg.send(chat, texts.link_ready(url, last - first + 1), nil, nil, nil);
+  log_link(user, url, last - first + 1);
+  return url;
+}
+
+fn resolve_target(text) -> result<any> {
+  let parsed = links.parse_post_link(text);
+  if (is_err(parsed)) {
+    return parsed;
+  }
+  let data = unwrap(parsed);
+  let chat = data.chat;
+  let numeric = parse_number(chat);
+  if (is_ok(numeric)) {
+    return ok({ chat: links.fix_chat(unwrap(numeric)), message: data.message });
+  }
+  let answer = tg.get_chat("@" + chat);
+  if (is_err(answer)) {
+    return err("I cannot reach that channel");
+  }
+  return ok({ chat: unwrap(answer).id, message: data.message });
+}
+
+fn deliver(chat, token, user) {
+  let decoded = links.decode(token);
+  if (is_err(decoded)) {
+    tg.send(chat, texts.bad_link(), nil, nil, nil);
+    return nil;
+  }
+  let data = unwrap(decoded);
+  let blocked = blocked_channels(user);
+  if (len(blocked) > 0) {
+    tg.send(chat, texts.join_first(), fsub_markup(blocked, token), nil, nil);
+    return nil;
+  }
+  let span = data.end - data.start + 1;
+  let limit = store.get("batch_limit");
+  if (span > limit) {
+    tg.send(chat, texts.too_large(limit), nil, nil, nil);
+    return nil;
+  }
+  let protect = store.get("protect");
+  let silent = store.get("silent");
+  let minutes = store.get("autodelete");
+  let status = tg.send(chat, texts.fetching(), nil, nil, nil);
+  let status_id = 0;
+  if (is_ok(status)) {
+    status_id = unwrap(status).message_id;
+    autodel.schedule(chat, status_id, minutes);
+  }
+  let sent = 0;
+  let missing = 0;
+  let index = data.start;
+  while (index <= data.end) {
+    let copied = tg.copy(chat, data.chat, index, protect, silent);
+    if (is_ok(copied)) {
+      sent = sent + 1;
+      autodel.schedule(chat, unwrap(copied).message_id, minutes);
+    } else {
+      missing = missing + 1;
+    }
+    index = index + 1;
+  }
+  store.bump_open(token);
+  if (status_id != 0) {
+    tg.edit(chat, status_id, texts.delivered(sent, missing), nil);
+  }
+  let log_channel = store.get("log_channel");
+  if (log_channel != 0) {
+    tg.send(log_channel, texts.open_log("https://t.me/" + tg.username() + "?start=" + token, user, sent), nil, nil, nil);
+  }
+  return nil;
+}
+
+fn start(chat, user, args) {
+  if (len(args) == 0) {
+    tg.send(chat, texts.home(), panel.home_markup(), nil, nil);
+    return nil;
+  }
+  deliver(chat, args[0], user);
+  return nil;
+}
+
+fn keep(chat, message, user) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.not_a_link(), nil, nil, nil);
+    return nil;
+  }
+  let store_channel = store.get("store_channel");
+  if (store_channel == 0) {
+    tg.send(chat, texts.need_store_channel(), nil, nil, nil);
+    return nil;
+  }
+  let copied = tg.copy(store_channel, chat, message.message_id, nil, nil);
+  if (is_err(copied)) {
+    tg.send(chat, texts.store_failed(error_of(copied)), nil, nil, nil);
+    return nil;
+  }
+  let kept = unwrap(copied).message_id;
+  make_link(chat, store_channel, kept, kept, user);
+  return nil;
+}
+
+fn genlink(chat, message, user, args) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  if (message.reply_to_message != nil) {
+    keep(chat, message.reply_to_message, user);
+    return nil;
+  }
+  if (len(args) == 0) {
+    tg.send(chat, texts.genlink_usage(), nil, nil, nil);
+    return nil;
+  }
+  let target = resolve_target(args[0]);
+  if (is_err(target)) {
+    tg.send(chat, texts.genlink_usage(), nil, nil, nil);
+    return nil;
+  }
+  let place = unwrap(target);
+  make_link(chat, place.chat, place.message, place.message, user);
+  return nil;
+}
+
+fn batch(chat, user, args) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  if (len(args) < 2) {
+    tg.send(chat, texts.batch_usage(), nil, nil, nil);
+    return nil;
+  }
+  let first = resolve_target(args[0]);
+  let last = resolve_target(args[1]);
+  if (is_err(first) or is_err(last)) {
+    tg.send(chat, texts.batch_usage(), nil, nil, nil);
+    return nil;
+  }
+  let head = unwrap(first);
+  let tail = unwrap(last);
+  if (head.chat != tail.chat) {
+    tg.send(chat, "Both links must point at the same channel.", nil, nil, nil);
+    return nil;
+  }
+  if (tail.message < head.message) {
+    tg.send(chat, "The first link must come before the last one.", nil, nil, nil);
+    return nil;
+  }
+  let span = tail.message - head.message + 1;
+  let limit = store.get("batch_limit");
+  if (span > limit) {
+    tg.send(chat, texts.too_large(limit), nil, nil, nil);
+    return nil;
+  }
+  make_link(chat, head.chat, head.message, tail.message, user);
+  return nil;
+}
+
+fn id_command(chat, message) {
+  let text = "<b>Ids</b>\nChat: <code>" + str(chat) + "</code>";
+  if (message.from != nil) {
+    text = text + "\nYou: <code>" + str(message.from.id) + "</code>";
+  }
+  if (message.reply_to_message != nil and message.reply_to_message.forward_origin != nil) {
+    let origin = message.reply_to_message.forward_origin;
+    if (origin.chat != nil) {
+      text = text + "\nForwarded from: <code>" + str(origin.chat.id) + "</code>";
+    }
+  }
+  tg.send(chat, text, nil, nil, nil);
+  return nil;
+}
+
+fn route(chat, message, user, text) {
+  let name = command_name(first_word(text));
+  let args = args_of(text);
+  if (name == "/start") {
+    start(chat, user, args);
+    return nil;
+  }
+  if (name == "/help") {
+    tg.send(chat, texts.help(), nil, nil, nil);
+    return nil;
+  }
+  if (name == "/about") {
+    tg.send(chat, texts.about(), nil, nil, nil);
+    return nil;
+  }
+  if (name == "/privacy") {
+    tg.send(chat, texts.privacy(), nil, nil, nil);
+    return nil;
+  }
+  if (name == "/settings" or name == "/panel") {
+    panel.open(chat, user);
+    return nil;
+  }
+  if (name == "/store") {
+    keep(chat, message, user);
+    return nil;
+  }
+  if (name == "/genlink") {
+    genlink(chat, message, user, args);
+    return nil;
+  }
+  if (name == "/batch") {
+    batch(chat, user, args);
+    return nil;
+  }
+  if (name == "/id") {
+    id_command(chat, message);
+    return nil;
+  }
+  tg.send(chat, texts.unknown(), nil, nil, nil);
+  return nil;
+}
+
+export fn handle(update) {
+  if (update.callback_query != nil) {
+    panel.handle_callback(update.callback_query);
+    return nil;
+  }
+  let message = update.message;
+  if (message == nil) {
+    return nil;
+  }
+  let chat = message.chat;
+  if (chat == nil) {
+    return nil;
+  }
+  let user = 0;
+  if (message.from != nil) {
+    user = message.from.id;
+  }
+  if (panel.take_input(chat.id, user, message)) {
+    return nil;
+  }
+  if (message.text != nil) {
+    let text = trim(message.text);
+    if (len(text) > 0 and slice(text, 0, 1) == "/") {
+      route(chat.id, message, user, text);
+      return nil;
+    }
+  }
+  keep(chat.id, message, user);
+  return nil;
+}

@@ -1,0 +1,100 @@
+module texts;
+
+export fn home() {
+  return "<b>Moss Store</b>\n<i>Files and messages, kept here and reachable by one link.</i>\n\nForward anything to me and I keep it, then hand you a link that does not expire.\n\n/help shows every command. /settings changes how I behave.";
+}
+
+export fn help() {
+  return "<b>Commands</b>\n\n<b>/start</b> open the bot\n<b>/store</b> keep what you send me and get a link\n<b>/genlink</b> link for one post, as a reply or with a post link\n<b>/batch</b> link for a range, like /batch first_link last_link\n<b>/settings</b> every setting, changed right here\n<b>/id</b> your id, this chat's id, a forwarded channel's id\n<b>/about</b> what I am built with\n<b>/privacy</b> what I keep";
+}
+
+export fn about() {
+  return "<b>Moss Store</b>\nWritten in <a href=\"https://github.com/shamilhabeebnelli/moss\">moss</a>, a language with its own compiler, bytecode machine and Rust engine.\n\nOwner: <a href=\"https://denelli.in\">denelli.in</a>";
+}
+
+export fn privacy() {
+  return "<b>Privacy</b>\nI keep a settings file and a count of how often each link is opened. I do not keep your messages: files stay in a private channel, and links are read from there.";
+}
+
+export fn unknown() {
+  return "I do not know that command. /help lists the ones I answer.";
+}
+
+export fn only_admins() {
+  return "Only an admin can do that.";
+}
+
+export fn bad_link() {
+  return "That link is not one of mine. Ask the sender for it again.";
+}
+
+export fn fetching() {
+  return "<i>Fetching your content…</i>";
+}
+
+export fn delivered(sent, missing) {
+  if (missing == 0) {
+    return "<i>Done. " + str(sent) + " sent.</i>";
+  }
+  return "<i>Done. " + str(sent) + " sent, " + str(missing) + " could not be read.</i>";
+}
+
+export fn too_large(limit) {
+  return "That link holds more than " + str(limit) + " messages, which is my limit. Ask the admin to raise it.";
+}
+
+export fn join_first() {
+  return "<b>Join first</b>\nThis content is for members of the channels below. Join, then press retry.";
+}
+
+export fn genlink_usage() {
+  return "Reply to a post with /genlink, or send /genlink with a post link after it.";
+}
+
+export fn batch_usage() {
+  return "Send /batch with the first and the last post link, like /batch https://t.me/c/123/10 https://t.me/c/123/20";
+}
+
+export fn need_store_channel() {
+  return "No storage channel is set yet. An admin sets it in /settings, under Channels.";
+}
+
+export fn store_failed(why) {
+  return "I could not keep that: " + why;
+}
+
+export fn link_ready(url, count) {
+  return "<b>Link ready</b>\n<code>" + url + "</code>\n\n" + str(count) + " message(s) behind it. Anyone with the link can open it.";
+}
+
+export fn not_a_link() {
+  return "I hand out links; I do not take content from visitors. Send me a link you were given.";
+}
+
+export fn bad_channel_input() {
+  return "That is not a channel I can read. Forward a post from it, or send its @username or id.";
+}
+
+export fn channel_set(role, title) {
+  return "<b>" + role + "</b> is now " + title + ".";
+}
+
+export fn channel_cleared(role) {
+  return "<b>" + role + "</b> is cleared.";
+}
+
+export fn admin_added(user) {
+  return "Admin added: <code>" + str(user) + "</code>";
+}
+
+export fn admin_bad() {
+  return "Send a numeric Telegram user id for the new admin.";
+}
+
+export fn link_log(url, count, user) {
+  return "<b>New link</b>\n<code>" + url + "</code>\n" + str(count) + " message(s), by <code>" + str(user) + "</code>";
+}
+
+export fn open_log(url, user, sent) {
+  return "<b>Link opened</b>\n<code>" + url + "</code>\nby <code>" + str(user) + "</code>, " + str(sent) + " sent";
+}

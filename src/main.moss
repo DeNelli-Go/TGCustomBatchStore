@@ -1,0 +1,40 @@
+import "store.moss" as store;
+import "tg.moss" as tg;
+import "commands.moss" as commands;
+import "autodel.moss" as autodel;
+
+let offset = 0;
+let failures = 0;
+
+store.boot();
+
+let token = env("BOT_TOKEN");
+
+if (token == nil) {
+  print("no bot token: set BOT_TOKEN and start me again");
+} else {
+  print("moss store is listening as @" + tg.username());
+  while (true) {
+    let updates = tg.call("getUpdates", { offset: offset, timeout: 20, allowed_updates: ["message", "callback_query"] });
+    if (is_err(updates)) {
+      failures = failures + 1;
+      let wait = 2000 * failures;
+      if (wait > 30000) {
+        wait = 30000;
+      }
+      print("poll failed: " + error_of(updates));
+      sleep(wait);
+    } else {
+      if (failures > 0) {
+        print("poll is back");
+      }
+      failures = 0;
+      let list = unwrap(updates);
+      for (update in list) {
+        offset = update.update_id + 1;
+        commands.handle(update);
+      }
+    }
+    autodel.sweep();
+  }
+}

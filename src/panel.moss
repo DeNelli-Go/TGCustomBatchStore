@@ -1,0 +1,305 @@
+module panel;
+
+import "store.moss" as store;
+import "tg.moss" as tg;
+import "texts.moss" as texts;
+
+let awaiting = {};
+
+fn flag(value) {
+  if (value == true) {
+    return "on";
+  }
+  return "off";
+}
+
+fn minutes_text(value) {
+  if (value == nil) {
+    return "off";
+  }
+  if (value == 0) {
+    return "off";
+  }
+  return str(value) + " min";
+}
+
+fn channel_text(value) {
+  if (value == nil) {
+    return "not set";
+  }
+  if (value == 0) {
+    return "not set";
+  }
+  return "<code>" + str(value) + "</code>";
+}
+
+fn chat_title(chat) {
+  if (chat.title != nil) {
+    return str(chat.title);
+  }
+  if (chat.username != nil) {
+    return "@" + str(chat.username);
+  }
+  return str(chat.id);
+}
+
+fn cycle(options, value) {
+  let seen = false;
+  for (option in options) {
+    if (seen) {
+      return option;
+    }
+    if (option == value) {
+      seen = true;
+    }
+  }
+  return options[0];
+}
+
+fn auto_options() {
+  return [0, 5, 15, 30, 60, 120, 1440];
+}
+
+fn batch_options() {
+  return [10, 20, 50, 100, 200];
+}
+
+fn panel_text() {
+  let s = store.settings();
+  let text = "<b>Settings</b>\n";
+  text = text + "\nProtect content: <b>" + flag(s.protect) + "</b>";
+  text = text + "\nSilent send: <b>" + flag(s.silent) + "</b>";
+  text = text + "\nAuto delete: <b>" + minutes_text(s.autodelete) + "</b>";
+  text = text + "\nBatch limit: <b>" + str(s.batch_limit) + "</b>";
+  text = text + "\nPublic links: <b>" + flag(s.allow_public) + "</b>";
+  text = text + "\nForce subscribe: <b>" + str(len(s.fsub)) + "</b>";
+  text = text + "\nLog channel: <b>" + channel_text(s.log_channel) + "</b>";
+  text = text + "\nStorage channel: <b>" + channel_text(s.store_channel) + "</b>";
+  text = text + "\nAdmins: <b>" + str(len(s.admins)) + "</b>";
+  return text + "\n\nEvery change is saved at once. Nothing here needs a code edit.";
+}
+
+export fn home_markup() {
+  let s = store.settings();
+  let rows = [];
+  push(rows, [tg.button("Protect: " + flag(s.protect), "t:protect"), tg.button("Silent: " + flag(s.silent), "t:silent")]);
+  push(rows, [tg.button("Auto delete: " + minutes_text(s.autodelete), "a"), tg.button("Batch: " + str(s.batch_limit), "b")]);
+  push(rows, [tg.button("Public links: " + flag(s.allow_public), "t:public")]);
+  push(rows, [tg.button("Force subscribe: " + str(len(s.fsub)), "f"), tg.button("Channels", "c")]);
+  push(rows, [tg.button("Admins: " + str(len(s.admins)), "ad")]);
+  push(rows, [tg.button("Close", "x")]);
+  return tg.keyboard(rows);
+}
+
+fn home_view() {
+  return { text: panel_text(), markup: home_markup() };
+}
+
+fn fsub_view() {
+  let rows = [];
+  let index = 0;
+  for (entry in store.fsub()) {
+    push(rows, [tg.button("Remove " + entry.title, "fr:" + str(index))]);
+    index = index + 1;
+  }
+  push(rows, [tg.button("Add a channel", "fs:add")]);
+  push(rows, [tg.button("Back", "p")]);
+  let text = "<b>Force subscribe</b>\nMembers must join these before a link opens.\n\nI need to be an admin in each one.";
+  if (len(store.fsub()) == 0) {
+    text = text + "\n\nNo channel on the list yet.";
+  }
+  return { text: text, markup: tg.keyboard(rows) };
+}
+
+fn channels_view() {
+  let s = store.settings();
+  let rows = [];
+  push(rows, [tg.button("Set log channel", "cs:log"), tg.button("Clear", "cc:log")]);
+  push(rows, [tg.button("Set storage channel", "cs:store"), tg.button("Clear", "cc:store")]);
+  push(rows, [tg.button("Back", "p")]);
+  let text = "<b>Channels</b>\n\nLog channel: <b>" + channel_text(s.log_channel) + "</b>\nStorage channel: <b>" + channel_text(s.store_channel) + "</b>\n\nThe storage channel holds every file I hand out a link for. Keep it private and add me as an admin.";
+  return { text: text, markup: tg.keyboard(rows) };
+}
+
+fn admins_view() {
+  let rows = [];
+  let index = 0;
+  for (id in store.admins()) {
+    push(rows, [tg.button("Remove " + str(id), "ar:" + str(index))]);
+    index = index + 1;
+  }
+  push(rows, [tg.button("Add an admin", "as:add")]);
+  push(rows, [tg.button("Back", "p")]);
+  let text = "<b>Admins</b>\nOnly admins add content and change settings.";
+  if (len(store.admins()) == 0) {
+    text = text + "\n\nNobody yet. That is a problem: set one with the ADMIN_IDS variable on first boot.";
+  }
+  return { text: text, markup: tg.keyboard(rows) };
+}
+
+export fn open(chat, user) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  let view = home_view();
+  tg.send(chat, view.text, view.markup, nil, nil);
+  return nil;
+}
+
+fn resolve_chat(message) -> result<any> {
+  if (message.forward_origin != nil) {
+    let origin = message.forward_origin;
+    if (origin.chat != nil) {
+      return ok({ id: origin.chat.id, title: chat_title(origin.chat) });
+    }
+  }
+  if (message.text != nil) {
+    let wanted = trim(message.text);
+    let answer = tg.get_chat(wanted);
+    if (is_ok(answer)) {
+      let chat = unwrap(answer);
+      return ok({ id: chat.id, title: chat_title(chat) });
+    }
+    if (!contains(wanted, "-")) {
+      let retry = tg.get_chat("-100" + wanted);
+      if (is_ok(retry)) {
+        let chat = unwrap(retry);
+        return ok({ id: chat.id, title: chat_title(chat) });
+      }
+    }
+    return err("that is not a channel I can read");
+  }
+  return err("forward a post from the channel, or send its @username");
+}
+
+export fn take_input(chat, user, message) -> bool {
+  let key = str(user);
+  let action = awaiting[key];
+  if (action == nil) {
+    return false;
+  }
+  if (action == "add_admin") {
+    let parsed = parse_number(trim(str(message.text)));
+    if (is_err(parsed)) {
+      tg.send(chat, texts.admin_bad(), nil, nil, nil);
+      return true;
+    }
+    let id = unwrap(parsed);
+    store.add_admin(id);
+    awaiting[key] = nil;
+    tg.send(chat, texts.admin_added(id), nil, nil, nil);
+    return true;
+  }
+  let found = resolve_chat(message);
+  if (is_err(found)) {
+    tg.send(chat, texts.bad_channel_input(), nil, nil, nil);
+    return true;
+  }
+  let target = unwrap(found);
+  if (action == "log_channel") {
+    store.set_value("log_channel", target.id);
+    tg.send(chat, texts.channel_set("Log channel", target.title), nil, nil, nil);
+  }
+  if (action == "store_channel") {
+    store.set_value("store_channel", target.id);
+    tg.send(chat, texts.channel_set("Storage channel", target.title), nil, nil, nil);
+  }
+  if (action == "add_fsub") {
+    let added = store.add_fsub(target.id, target.title);
+    if (added) {
+      tg.send(chat, texts.channel_set("Force subscribe", target.title), nil, nil, nil);
+    } else {
+      tg.send(chat, "That channel is already on the list.", nil, nil, nil);
+    }
+  }
+  awaiting[key] = nil;
+  return true;
+}
+
+export fn handle_callback(query) {
+  let data = query.data;
+  let message = query.message;
+  if (data == nil or message == nil) {
+    return nil;
+  }
+  let chat = message.chat;
+  let user = query.from;
+  let user_id = 0;
+  if (user != nil) {
+    user_id = user.id;
+  }
+  if (!store.is_admin(user_id)) {
+    tg.answer_callback(query.id, "Only an admin can change settings.");
+    return nil;
+  }
+  let parts = split(data, ":");
+  let head = parts[0];
+  let tail = "";
+  if (len(parts) > 1) {
+    tail = parts[1];
+  }
+  if (head == "x") {
+    tg.answer_callback(query.id, "Closed.");
+    tg.remove(chat.id, message.message_id);
+    return nil;
+  }
+  let view = home_view();
+  if (head == "p") {
+    tg.answer_callback(query.id, nil);
+  } else if (head == "t") {
+    let value = store.toggle(tail);
+    view = home_view();
+    tg.answer_callback(query.id, tail + " " + flag(value));
+  } else if (head == "a") {
+    let value = cycle(auto_options(), store.get("autodelete"));
+    store.set_value("autodelete", value);
+    view = home_view();
+    tg.answer_callback(query.id, "auto delete " + minutes_text(value));
+  } else if (head == "b") {
+    let value = cycle(batch_options(), store.get("batch_limit"));
+    store.set_value("batch_limit", value);
+    view = home_view();
+    tg.answer_callback(query.id, "batch limit " + str(value));
+  } else if (head == "f") {
+    view = fsub_view();
+    tg.answer_callback(query.id, nil);
+  } else if (head == "fr") {
+    store.remove_fsub_at(num(tail));
+    view = fsub_view();
+    tg.answer_callback(query.id, "removed");
+  } else if (head == "fs") {
+    awaiting[str(user_id)] = "add_fsub";
+    tg.answer_callback(query.id, "send the channel");
+    tg.send(chat.id, "Forward a post from the channel here, or send its @username or id. I need to be an admin there.", nil, nil, nil);
+    return nil;
+  } else if (head == "c") {
+    view = channels_view();
+    tg.answer_callback(query.id, nil);
+  } else if (head == "cs") {
+    awaiting[str(user_id)] = tail + "_channel";
+    tg.answer_callback(query.id, "send the channel");
+    tg.send(chat.id, "Forward a post from the channel here, or send its @username or id. Add me as an admin first.", nil, nil, nil);
+    return nil;
+  } else if (head == "cc") {
+    store.set_value(tail + "_channel", 0);
+    view = channels_view();
+    tg.answer_callback(query.id, "cleared");
+  } else if (head == "ad") {
+    view = admins_view();
+    tg.answer_callback(query.id, nil);
+  } else if (head == "ar") {
+    store.remove_admin_at(num(tail));
+    view = admins_view();
+    tg.answer_callback(query.id, "removed");
+  } else if (head == "as") {
+    awaiting[str(user_id)] = "add_admin";
+    tg.answer_callback(query.id, "send the id");
+    tg.send(chat.id, "Send the numeric Telegram id of the new admin.", nil, nil, nil);
+    return nil;
+  } else {
+    tg.answer_callback(query.id, nil);
+  }
+  tg.edit(chat.id, message.message_id, view.text, view.markup);
+  return nil;
+}

@@ -1,0 +1,37 @@
+module autodel;
+
+import "store.moss" as store;
+import "tg.moss" as tg;
+
+export fn schedule(chat, message, minutes) {
+  if (minutes == nil) {
+    return nil;
+  }
+  if (minutes <= 0) {
+    return nil;
+  }
+  store.push_pending({ chat: chat, message: message, at: clock() + minutes * 60 });
+  return nil;
+}
+
+export fn sweep() {
+  let items = store.pending();
+  if (len(items) == 0) {
+    return 0;
+  }
+  let now = clock();
+  let kept = [];
+  let removed = 0;
+  for (item in items) {
+    if (item.at <= now) {
+      tg.remove(item.chat, item.message);
+      removed = removed + 1;
+    } else {
+      push(kept, item);
+    }
+  }
+  if (removed > 0) {
+    store.set_pending(kept);
+  }
+  return removed;
+}

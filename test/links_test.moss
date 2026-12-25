@@ -1,0 +1,58 @@
+import "../src/links.moss" as links;
+
+test("a link round trips", fn () {
+  let token = links.encode(-1001234, 5, 9);
+  let back = links.decode(token);
+  assert_true(is_ok(back));
+  let data = unwrap(back);
+  assert_equal(data.chat, -1001234);
+  assert_equal(data.start, 5);
+  assert_equal(data.end, 9);
+});
+
+test("a token is safe to put in a start parameter", fn () {
+  let token = links.encode(-1009999, 101, 101);
+  assert_true(not contains(token, "+"));
+  assert_true(not contains(token, "/"));
+  assert_true(not contains(token, "="));
+});
+
+test("a token from another bot is refused", fn () {
+  let token = base64_encode(bytes_from_text("get-1-2-3"));
+  assert_true(is_err(links.decode(token)));
+});
+
+test("rubbish is refused instead of crashing", fn () {
+  assert_true(is_err(links.decode("not base64 at all")));
+  assert_true(is_err(links.decode("")));
+});
+
+test("a link that runs backwards is refused", fn () {
+  let token = links.encode(-100, 9, 4);
+  assert_true(is_err(links.decode(token)));
+});
+
+test("a short channel id gets the -100 prefix once", fn () {
+  assert_equal(links.fix_chat(1234567), -1001234567);
+  assert_equal(links.fix_chat(-1001234567), -1001234567);
+});
+
+test("a post link gives its channel and message", fn () {
+  let parsed = links.parse_post_link("https://t.me/c/123456789/69");
+  assert_true(is_ok(parsed));
+  let data = unwrap(parsed);
+  assert_equal(data.chat, "123456789");
+  assert_equal(data.message, 69);
+});
+
+test("a public post link gives its username", fn () {
+  let parsed = links.parse_post_link("https://t.me/denelli/42");
+  assert_true(is_ok(parsed));
+  let data = unwrap(parsed);
+  assert_equal(data.chat, "denelli");
+  assert_equal(data.message, 42);
+});
+
+test("a plain word is not a post link", fn () {
+  assert_true(is_err(links.parse_post_link("hello")));
+});

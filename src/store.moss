@@ -1,0 +1,246 @@
+module store;
+
+let state: any = nil;
+let state_path = "data/state.json";
+
+fn defaults() {
+  return {
+    admins: [],
+    allow_public: false,
+    fsub: [],
+    autodelete: 0,
+    protect: false,
+    batch_limit: 50,
+    silent: false,
+    log_channel: 0,
+    store_channel: 0
+  };
+}
+
+fn numbers_from(text) {
+  let found = [];
+  let pieces = split(replace(text, ",", " "), " ");
+  for (piece in pieces) {
+    let word = trim(piece);
+    if (len(word) > 0) {
+      let parsed = parse_number(word);
+      if (is_ok(parsed)) {
+        push(found, unwrap(parsed));
+      }
+    }
+  }
+  return found;
+}
+
+fn fresh() {
+  let made = { version: 1, settings: defaults(), links: {}, pending: [] };
+  let admins = env("ADMIN_IDS");
+  if (admins != nil) {
+    made.settings.admins = numbers_from(admins);
+  }
+  let store_channel = env("STORE_CHANNEL");
+  if (store_channel != nil) {
+    let ids = numbers_from(store_channel);
+    if (len(ids) > 0) {
+      made.settings.store_channel = ids[0];
+    }
+  }
+  let log_channel = env("LOG_CHANNEL");
+  if (log_channel != nil) {
+    let ids = numbers_from(log_channel);
+    if (len(ids) > 0) {
+      made.settings.log_channel = ids[0];
+    }
+  }
+  let fsub = env("FSUB_CHANNELS");
+  if (fsub != nil) {
+    for (id in numbers_from(fsub)) {
+      push(made.settings.fsub, { id: id, title: "channel " + str(id) });
+    }
+  }
+  return made;
+}
+
+export fn save() {
+  if (state == nil) {
+    return nil;
+  }
+  let folder = state_path;
+  let cut = len(folder);
+  let slash = 0;
+  for (i in 0..len(folder)) {
+    if (slice(folder, i, i + 1) == "/") {
+      slash = i;
+    }
+  }
+  if (slash > 0) {
+    folder = slice(folder, 0, slash);
+    make_dir(folder);
+  }
+  write_file(state_path, json_stringify(state));
+  return nil;
+}
+
+export fn boot() {
+  let override = env("STATE_PATH");
+  if (override != nil) {
+    state_path = override;
+  }
+  let read = read_file(state_path);
+  if (is_ok(read)) {
+    let parsed = parse_json(unwrap(read));
+    if (is_ok(parsed)) {
+      state = unwrap(parsed);
+    }
+  }
+  if (state == nil) {
+    state = fresh();
+    save();
+  }
+  if (state.settings == nil) {
+    state.settings = defaults();
+  }
+  if (state.links == nil) {
+    state.links = {};
+  }
+  if (state.pending == nil) {
+    state.pending = [];
+  }
+  return nil;
+}
+
+export fn path() {
+  return state_path;
+}
+
+export fn settings() {
+  return state.settings;
+}
+
+export fn get(key) {
+  if (state.settings[key] == nil) {
+    return defaults()[key];
+  }
+  return state.settings[key];
+}
+
+export fn set_value(key, value) {
+  state.settings[key] = value;
+  save();
+  return value;
+}
+
+export fn toggle(key) {
+  let next = true;
+  if (get(key) == true) {
+    next = false;
+  }
+  return set_value(key, next);
+}
+
+export fn admins() {
+  return state.settings.admins;
+}
+
+export fn is_admin(user) {
+  for (id in state.settings.admins) {
+    if (id == user) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export fn add_admin(user) {
+  if (!is_admin(user)) {
+    push(state.settings.admins, user);
+    save();
+  }
+  return nil;
+}
+
+export fn remove_admin_at(index) {
+  let kept = [];
+  let i = 0;
+  for (id in state.settings.admins) {
+    if (i != index) {
+      push(kept, id);
+    }
+    i = i + 1;
+  }
+  state.settings.admins = kept;
+  save();
+  return nil;
+}
+
+export fn fsub() {
+  return state.settings.fsub;
+}
+
+export fn add_fsub(id, title) {
+  for (entry in state.settings.fsub) {
+    if (entry.id == id) {
+      return false;
+    }
+  }
+  push(state.settings.fsub, { id: id, title: title });
+  save();
+  return true;
+}
+
+export fn remove_fsub_at(index) {
+  let kept = [];
+  let i = 0;
+  for (entry in state.settings.fsub) {
+    if (i != index) {
+      push(kept, entry);
+    }
+    i = i + 1;
+  }
+  state.settings.fsub = kept;
+  save();
+  return nil;
+}
+
+export fn links() {
+  return state.links;
+}
+
+export fn link(token) {
+  if (state.links[token] == nil) {
+    return nil;
+  }
+  return state.links[token];
+}
+
+export fn add_link(token, record) {
+  state.links[token] = record;
+  save();
+  return nil;
+}
+
+export fn bump_open(token) {
+  let record = state.links[token];
+  if (record == nil) {
+    return nil;
+  }
+  record.opens = record.opens + 1;
+  save();
+  return nil;
+}
+
+export fn pending() {
+  return state.pending;
+}
+
+export fn push_pending(item) {
+  push(state.pending, item);
+  save();
+  return nil;
+}
+
+export fn set_pending(items) {
+  state.pending = items;
+  save();
+  return nil;
+}

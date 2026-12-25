@@ -1,0 +1,79 @@
+module links;
+
+fn pad_token(text) {
+  let token = text;
+  while (len(token) % 4 != 0) {
+    token = token + "=";
+  }
+  return token;
+}
+
+export fn encode(chat, first, last) {
+  let raw = "copy_" + str(chat) + "_" + str(first) + "_" + str(last);
+  let token = base64_encode(bytes_from_text(raw));
+  token = replace(token, "+", "-");
+  token = replace(token, "/", "_");
+  token = replace(token, "=", "");
+  return token;
+}
+
+export fn decode(token) -> result<any> {
+  if (len(token) == 0) {
+    return err("empty link");
+  }
+  let standard = replace(token, "-", "+");
+  standard = replace(standard, "_", "/");
+  let bytes = base64_decode(pad_token(standard));
+  if (is_err(bytes)) {
+    return err("that link is not readable");
+  }
+  let text = bytes_text(unwrap(bytes));
+  if (is_err(text)) {
+    return err("that link is not readable");
+  }
+  let raw = unwrap(text);
+  if (!contains(raw, "copy_")) {
+    return err("that link was made by another bot");
+  }
+  let parts = split(raw, "_");
+  if (len(parts) < 4) {
+    return err("that link is incomplete");
+  }
+  let chat = parse_number(parts[1]);
+  let first = parse_number(parts[2]);
+  let last = parse_number(parts[3]);
+  if (is_err(chat) or is_err(first) or is_err(last)) {
+    return err("that link is incomplete");
+  }
+  let first_id = unwrap(first);
+  let last_id = unwrap(last);
+  if (last_id < first_id) {
+    return err("that link runs backwards");
+  }
+  return ok({ chat: unwrap(chat), start: first_id, end: last_id });
+}
+
+export fn fix_chat(id) {
+  let text = str(id);
+  if (contains(text, "-100")) {
+    return id;
+  }
+  if (contains(text, "-")) {
+    return num("-100" + slice(text, 1, len(text)));
+  }
+  return num("-100" + text);
+}
+
+export fn parse_post_link(text) -> result<any> {
+  let parts = split(trim(text), "/");
+  if (len(parts) < 3) {
+    return err("that is not a post link");
+  }
+  let last = parts[len(parts) - 1];
+  let before = parts[len(parts) - 2];
+  let message = parse_number(last);
+  if (is_err(message)) {
+    return err("that is not a post link");
+  }
+  return ok({ chat: before, message: unwrap(message), raw: before });
+}

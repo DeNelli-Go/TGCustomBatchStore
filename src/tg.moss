@@ -1,0 +1,138 @@
+module tg;
+
+let cached_username = "";
+
+fn api_root() {
+  let override = env("TELEGRAM_API_BASE");
+  if (override != nil) {
+    return override;
+  }
+  return "https://api.telegram.org";
+}
+
+fn token() {
+  let value = env("BOT_TOKEN");
+  if (value == nil) {
+    return "";
+  }
+  return value;
+}
+
+export fn call(method, payload) -> result<any> {
+  let url = api_root() + "/bot" + token() + "/" + method;
+  let answer = http_post(url, json_stringify(payload), { "content-type": "application/json" });
+  if (is_err(answer)) {
+    return err(method + ": " + error_of(answer));
+  }
+  let reply = unwrap(answer);
+  let parsed = parse_json(reply.body);
+  if (is_err(parsed)) {
+    return err(method + ": the answer was not json");
+  }
+  let body = unwrap(parsed);
+  if (body.ok != true) {
+    let why = "http " + str(reply.status);
+    if (body.description != nil) {
+      why = str(body.description);
+    }
+    return err(method + ": " + why);
+  }
+  return ok(body.result);
+}
+
+export fn username() {
+  if (len(cached_username) > 0) {
+    return cached_username;
+  }
+  let me = call("getMe", {});
+  if (is_ok(me)) {
+    let user = unwrap(me);
+    if (user.username != nil) {
+      cached_username = str(user.username);
+    }
+  }
+  if (len(cached_username) == 0) {
+    return "bot";
+  }
+  return cached_username;
+}
+
+export fn send(chat, text, markup, silent, protect) -> result<any> {
+  let payload = { chat_id: chat, text: text, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+  if (markup != nil) {
+    payload.reply_markup = markup;
+  }
+  if (silent == true) {
+    payload.disable_notification = true;
+  }
+  if (protect == true) {
+    payload.protect_content = true;
+  }
+  return call("sendMessage", payload);
+}
+
+export fn edit(chat, message_id, text, markup) -> result<any> {
+  let payload = { chat_id: chat, message_id: message_id, text: text, parse_mode: "HTML", link_preview_options: { is_disabled: true } };
+  if (markup != nil) {
+    payload.reply_markup = markup;
+  }
+  return call("editMessageText", payload);
+}
+
+export fn copy(to_chat, from_chat, message_id, protect, silent) -> result<any> {
+  let payload = { chat_id: to_chat, from_chat_id: from_chat, message_id: message_id };
+  if (protect == true) {
+    payload.protect_content = true;
+  }
+  if (silent == true) {
+    payload.disable_notification = true;
+  }
+  return call("copyMessage", payload);
+}
+
+export fn remove(chat, message_id) -> result<any> {
+  return call("deleteMessage", { chat_id: chat, message_id: message_id });
+}
+
+export fn get_chat(chat) -> result<any> {
+  return call("getChat", { chat_id: chat });
+}
+
+export fn member_status(chat, user) -> string {
+  let answer = call("getChatMember", { chat_id: chat, user_id: user });
+  if (is_err(answer)) {
+    return "unknown";
+  }
+  let member = unwrap(answer);
+  if (member.status == nil) {
+    return "unknown";
+  }
+  let status = str(member.status);
+  if (status == "creator" or status == "administrator" or status == "member") {
+    return "member";
+  }
+  if (status == "restricted" and member.is_member == true) {
+    return "member";
+  }
+  return "left";
+}
+
+export fn answer_callback(id, text) -> result<any> {
+  let payload = { callback_query_id: id };
+  if (text != nil) {
+    payload.text = text;
+  }
+  return call("answerCallbackQuery", payload);
+}
+
+export fn button(text, data) {
+  return { text: text, callback_data: data };
+}
+
+export fn url_button(text, url) {
+  return { text: text, url: url };
+}
+
+export fn keyboard(rows) {
+  return { inline_keyboard: rows };
+}
