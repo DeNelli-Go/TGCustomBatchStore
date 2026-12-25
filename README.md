@@ -27,6 +27,7 @@ Everything a file store bot normally needs a redeploy for lives in `/settings`: 
 | `/store` | keep what you send or forward, and return a link |
 | `/genlink` | link for one post: reply to a message, or pass a post link |
 | `/batch <first> <last>` | link for a range of posts |
+| `/upload` | add a series file: name, season, episode, quality, then the file |
 | `/settings` | every setting, changed in the chat |
 | `/id` | your id, the chat id, a forwarded channel id |
 | `/help` `/about` `/privacy` | the usual |
@@ -45,9 +46,25 @@ Sending a file or forwarding a post to the bot stores it and returns a link, so 
 | Force subscribe | none | channels a visitor must join before a link opens |
 | Log channel | none | where new links and opens are logged |
 | Storage channel | none | where kept files live; private, bot is an admin |
+| Qualities | 480p, 720p, 1080p | the quality choices the upload asks for and a show shows |
+| Separator | none | a line sent between delivered files |
+| Nav buttons | none | the row of links under every delivered file, one `Label\|https://link` per line |
+| Ad line | off | a line after the files, with an optional premium button: text and link |
 | Admins | `ADMIN_IDS` | who adds content and changes settings |
 
 A link's opens are counted, and the count is kept in the same state file.
+
+## A series
+
+`/upload` asks the show name, then the season, then the episode, then the quality, then the file. The file is copied into the storage channel and recorded at that path, and the reply is the show link.
+
+Opening a show link works the way the reference bot does it: one message, edited in place at every step.
+
+1. `[1-12] Season 1` and the other seasons.
+2. `480p (12 Eps)`, `720p (12 Eps)`, `1080p (8 Eps)` for the season that was picked.
+3. The files, one message each, in episode order, every one carrying the nav buttons, then the ad line if it is on.
+
+The join check runs at the last step, and a pending join request counts as allowed: the bot records requests, and never approves anyone.
 
 ## Deploy on Railway
 

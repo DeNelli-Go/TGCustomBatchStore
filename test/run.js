@@ -284,25 +284,45 @@ try {
   const stateAfterUpload = state();
   check("the catalog holds the file at show/season/episode/quality", !!(stateAfterUpload.catalog["breaking-bad"] || {}).seasons, JSON.stringify(stateAfterUpload.catalog).slice(0, 200));
 
+  await push(callback(1001, 1001, "na:add", 42));
+  await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("Label|https://link")));
+  await push(textMessage(1001, 1001, "Movies|https://t.me/movies"));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Added: Movies|")));
+  await push(callback(1001, 1001, "adtext", 42));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Send the ad line")));
+  await push(textMessage(1001, 1001, "No ads: this file came from a premium member."));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Ad line saved")));
+  await push(callback(1001, 1001, "adurl", 42));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Send the premium link")));
+  await push(textMessage(1001, 1001, "https://t.me/premium"));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("Ad link saved")));
+  await push(callback(1001, 1001, "t:ad_on", 42));
+  await waitFor(() => state().settings.ad_on === true);
+  check("the nav buttons and the ad line are set from the panel", state().settings.nav.length === 1 && state().settings.ad_on === true, JSON.stringify(state().settings.nav));
+
   await push(textMessage(4004, 4004, "/start " + showToken));
-  const seasonMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("season(s). Pick one")));
-  check("a show link asks for the season first", !!seasonMenu && JSON.stringify(seasonMenu.reply_markup || {}).includes("ss:breaking-bad:1"), JSON.stringify(seasonMenu && seasonMenu.reply_markup));
+  const rangeMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("Choose Options")));
+  check("a show link asks for the range first, like the reference", !!rangeMenu && JSON.stringify(rangeMenu.reply_markup || {}).includes("[1-1] Season 1"), JSON.stringify(rangeMenu && rangeMenu.reply_markup));
+  const sendsBefore = sent().filter((m) => String(m.chat_id) === "4004").length;
   await push(callback(4004, 4004, "ss:breaking-bad:1", 66));
-  const episodeMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("episode(s). Pick one")));
-  check("the season asks for the episode", !!episodeMenu && JSON.stringify(episodeMenu.reply_markup || {}).includes("se:breaking-bad:1:1"), JSON.stringify(episodeMenu && episodeMenu.reply_markup));
-  await push(callback(4004, 4004, "se:breaking-bad:1:1", 66));
-  const qualityMenu = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("Pick a quality")));
-  check("the episode asks for the quality", !!qualityMenu && JSON.stringify(qualityMenu.reply_markup || {}).includes("sq:breaking-bad:1:1:720p"), JSON.stringify(qualityMenu && qualityMenu.reply_markup));
+  const qualMenu = await waitFor(() => edits().find((e) => String(e.chat_id) === "4004" && e.text && e.text.includes("Season 1")));
+  check("the range edits the same message into quality buttons with the episode count", !!qualMenu && JSON.stringify(qualMenu.reply_markup || {}).includes("720p (1 Eps)"), JSON.stringify(qualMenu && qualMenu.reply_markup));
+  check("the drill down edits in place instead of sending a new message", sent().filter((m) => String(m.chat_id) === "4004").length === sendsBefore, String(sent().filter((m) => String(m.chat_id) === "4004").length - sendsBefore));
+
   const beforeShow = copies().length;
-  await push(callback(4004, 4004, "sq:breaking-bad:1:1:720p", 66));
+  await push(callback(4004, 4004, "sq:breaking-bad:1:720p", 66));
   const gated = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("Join first")));
   check("the join check happens at the last step", !!gated && copies().length === beforeShow, JSON.stringify(lastSentTo(4004)));
   await push({ chat_join_request: { chat: { id: -1005555, type: "channel", title: "Join" }, from: { id: 4004, first_name: "U4004" }, date: 1 } });
   await sleep(300);
   check("a pending join request is recorded instead of approved", JSON.parse(readFileSync(statePath, "utf8")).requests["-1005555:4004"] !== undefined);
-  await push(callback(4004, 4004, "sq:breaking-bad:1:1:720p", 66));
+  await push(callback(4004, 4004, "sq:breaking-bad:1:720p", 66));
   await waitFor(() => copies().length > beforeShow);
-  check("after joining, the last step sends the file itself", copies().some((c) => String(c.chat_id) === "4004"), JSON.stringify(copies().slice(-2)));
+  const delivered = copies().filter((c) => String(c.chat_id) === "4004").pop();
+  check("after joining, the last step sends the file itself", !!delivered, JSON.stringify(copies().slice(-2)));
+  check("every delivered file carries the nav keyboard", !!delivered && JSON.stringify(delivered.reply_markup || {}).includes("Movies"), JSON.stringify(delivered && delivered.reply_markup));
+  const adLine = await waitFor(() => sent().find((m) => String(m.chat_id) === "4004" && m.text && m.text.includes("premium member")));
+  check("the ad line follows the files with its premium button", !!adLine && JSON.stringify(adLine.reply_markup || {}).includes("Get Premium"), JSON.stringify(adLine && adLine.reply_markup));
 
   await push(textMessage(3003, 3003, "/genlink"));
   const refused = await waitFor(() => sent().find((m) => String(m.chat_id) === "3003" && m.text && m.text.includes("Only an admin")));

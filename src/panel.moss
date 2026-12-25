@@ -23,6 +23,16 @@ fn minutes_text(value) {
   return str(value) + " min";
 }
 
+fn separator_text(value) {
+  if (value == nil) {
+    return "none";
+  }
+  if (len(str(value)) == 0) {
+    return "none";
+  }
+  return "set";
+}
+
 fn channel_text(value) {
   if (value == nil) {
     return "not set";
@@ -75,6 +85,9 @@ fn panel_text() {
   text = text + "\nForce subscribe: <b>" + str(len(s.fsub)) + "</b>";
   text = text + "\nLog channel: <b>" + channel_text(s.log_channel) + "</b>";
   text = text + "\nStorage channel: <b>" + channel_text(s.store_channel) + "</b>";
+  text = text + "\nQualities: <b>" + join(s.qualities, ", ") + "</b>";
+  text = text + "\nAd line: <b>" + flag(s.ad_on) + "</b>";
+  text = text + "\nSeparator: <b>" + separator_text(s.separator) + "</b>";
   text = text + "\nAdmins: <b>" + str(len(s.admins)) + "</b>";
   return text + "\n\nEvery change is saved at once. Nothing here needs a code edit.";
 }
@@ -86,6 +99,9 @@ export fn home_markup() {
   push(rows, [tg.button("Auto delete: " + minutes_text(s.autodelete), "a"), tg.button("Batch: " + str(s.batch_limit), "b")]);
   push(rows, [tg.button("Public links: " + flag(s.allow_public), "t:public")]);
   push(rows, [tg.button("Force subscribe: " + str(len(s.fsub)), "f"), tg.button("Channels", "c")]);
+  push(rows, [tg.button("Qualities: " + str(len(s.qualities)), "q"), tg.button("Separator: " + separator_text(s.separator), "sep")]);
+  push(rows, [tg.button("Ad: " + flag(s.ad_on), "t:ad_on"), tg.button("Ad text", "adtext"), tg.button("Ad link", "adurl")]);
+  push(rows, [tg.button("Nav buttons: " + str(len(s.nav)), "nav")]);
   push(rows, [tg.button("Admins: " + str(len(s.admins)), "ad")]);
   push(rows, [tg.button("Close", "x")]);
   return tg.keyboard(rows);
@@ -118,6 +134,39 @@ fn channels_view() {
   push(rows, [tg.button("Set storage channel", "cs:store"), tg.button("Clear", "cc:store")]);
   push(rows, [tg.button("Back", "p")]);
   let text = "<b>Channels</b>\n\nLog channel: <b>" + channel_text(s.log_channel) + "</b>\nStorage channel: <b>" + channel_text(s.store_channel) + "</b>\n\nThe storage channel holds every file I hand out a link for. Keep it private and add me as an admin.";
+  return { text: text, markup: tg.keyboard(rows) };
+}
+
+fn qualities_view() {
+  let rows = [];
+  let index = 0;
+  let list = store.get("qualities");
+  for (quality in list) {
+    push(rows, [tg.button("Remove " + quality, "qr:" + str(index))]);
+    index = index + 1;
+  }
+  push(rows, [tg.button("Add qualities", "qa:add")]);
+  push(rows, [tg.button("Back", "p")]);
+  let text = "<b>Qualities</b>\nThe choices /upload offers and a show link shows.\n\n" + join(list, ", ");
+  return { text: text, markup: tg.keyboard(rows) };
+}
+
+fn nav_view() {
+  let rows = [];
+  let index = 0;
+  let list = store.get("nav");
+  for (line in list) {
+    push(rows, [tg.button("Remove " + line, "nr:" + str(index))]);
+    index = index + 1;
+  }
+  push(rows, [tg.button("Add a button", "na:add")]);
+  push(rows, [tg.button("Back", "p")]);
+  let text = "<b>Nav buttons</b>\nShown under every delivered file, one row. Each line is Label|https://link.\n\n";
+  if (len(list) == 0) {
+    text = text + "none yet";
+  } else {
+    text = text + join(list, "\n");
+  }
   return { text: text, markup: tg.keyboard(rows) };
 }
 
@@ -205,6 +254,64 @@ export fn take_input(chat, user, message) -> bool {
     store.set_value("store_channel", target.id);
     tg.send(chat, texts.channel_set("Storage channel", target.title), nil, nil, nil);
   }
+  if (action == "add_quality") {
+    let pieces = split(str(message.text), ",");
+    let list = store.get("qualities");
+    for (piece in pieces) {
+      let name = trim(piece);
+      if (len(name) > 0 and not has(list, name)) {
+        push(list, name);
+      }
+    }
+    store.set_value("qualities", list);
+    awaiting[key] = nil;
+    tg.send(chat, "Qualities: " + join(list, ", "), nil, nil, nil);
+    return true;
+  }
+  if (action == "separator") {
+    let text = trim(str(message.text));
+    if (lower(text) == "none") {
+      text = "";
+    }
+    store.set_value("separator", text);
+    awaiting[key] = nil;
+    if (len(text) == 0) {
+      tg.send(chat, "Separator cleared.", nil, nil, nil);
+    } else {
+      tg.send(chat, "Separator set: " + text, nil, nil, nil);
+    }
+    return true;
+  }
+  if (action == "add_nav") {
+    let line = trim(str(message.text));
+    if (contains(line, "|")) {
+      let list = store.get("nav");
+      push(list, line);
+      store.set_value("nav", list);
+      tg.send(chat, "Added: " + line, nil, nil, nil);
+    } else {
+      tg.send(chat, "Send it as Label|https://link.", nil, nil, nil);
+      return true;
+    }
+    awaiting[key] = nil;
+    return true;
+  }
+  if (action == "ad_text") {
+    store.set_value("ad_text", trim(str(message.text)));
+    awaiting[key] = nil;
+    tg.send(chat, "Ad line saved.", nil, nil, nil);
+    return true;
+  }
+  if (action == "ad_url") {
+    let url = trim(str(message.text));
+    if (lower(url) == "none") {
+      url = "";
+    }
+    store.set_value("ad_url", url);
+    awaiting[key] = nil;
+    tg.send(chat, "Ad link saved.", nil, nil, nil);
+    return true;
+  }
   if (action == "add_fsub") {
     let added = store.add_fsub(target.id, target.title);
     if (added) {
@@ -289,6 +396,63 @@ export fn handle_callback(query) {
     store.set_value(tail + "_channel", 0);
     view = channels_view();
     tg.answer_callback(query.id, "cleared");
+  } else if (head == "q") {
+    view = qualities_view();
+    tg.answer_callback(query.id, nil);
+  } else if (head == "qr") {
+    let list = store.get("qualities");
+    let kept = [];
+    let index = 0;
+    for (quality in list) {
+      if (index != num(tail)) {
+        push(kept, quality);
+      }
+      index = index + 1;
+    }
+    store.set_value("qualities", kept);
+    view = qualities_view();
+    tg.answer_callback(query.id, "removed");
+  } else if (head == "qa") {
+    awaiting[str(user_id)] = "add_quality";
+    tg.answer_callback(query.id, "send them");
+    tg.send(chat.id, "Send the quality names, separated by commas, like 480p, 720p, 1080p.", nil, nil, nil);
+    return nil;
+  } else if (head == "sep") {
+    awaiting[str(user_id)] = "separator";
+    tg.answer_callback(query.id, "send it");
+    tg.send(chat.id, "Send the line to put between delivered files, or the word none to clear it.", nil, nil, nil);
+    return nil;
+  } else if (head == "nav") {
+    view = nav_view();
+    tg.answer_callback(query.id, nil);
+  } else if (head == "nr") {
+    let list = store.get("nav");
+    let kept = [];
+    let index = 0;
+    for (line in list) {
+      if (index != num(tail)) {
+        push(kept, line);
+      }
+      index = index + 1;
+    }
+    store.set_value("nav", kept);
+    view = nav_view();
+    tg.answer_callback(query.id, "removed");
+  } else if (head == "na") {
+    awaiting[str(user_id)] = "add_nav";
+    tg.answer_callback(query.id, "send it");
+    tg.send(chat.id, "Send one button as Label|https://link.", nil, nil, nil);
+    return nil;
+  } else if (head == "adtext") {
+    awaiting[str(user_id)] = "ad_text";
+    tg.answer_callback(query.id, "send it");
+    tg.send(chat.id, "Send the ad line to show after the files.", nil, nil, nil);
+    return nil;
+  } else if (head == "adurl") {
+    awaiting[str(user_id)] = "ad_url";
+    tg.answer_callback(query.id, "send it");
+    tg.send(chat.id, "Send the premium link for the ad button, or none.", nil, nil, nil);
+    return nil;
   } else if (head == "ad") {
     view = admins_view();
     tg.answer_callback(query.id, nil);

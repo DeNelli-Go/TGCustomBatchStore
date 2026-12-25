@@ -80,7 +80,14 @@ export fn edit(chat, message_id, text, markup) -> result<any> {
 }
 
 export fn copy(to_chat, from_chat, message_id, protect, silent) -> result<any> {
+  return copy_with(to_chat, from_chat, message_id, protect, silent, nil);
+}
+
+export fn copy_with(to_chat, from_chat, message_id, protect, silent, markup) -> result<any> {
   let payload = { chat_id: to_chat, from_chat_id: from_chat, message_id: message_id };
+  if (markup != nil) {
+    payload.reply_markup = markup;
+  }
   if (protect == true) {
     payload.protect_content = true;
   }

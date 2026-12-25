@@ -78,6 +78,52 @@ export fn episodes(slug, season) {
   return sort(keys(season_map));
 }
 
+export fn season_span(slug, season) {
+  let list = episodes(slug, season);
+  if (len(list) == 0) {
+    return [0, 0];
+  }
+  let first = num(list[0]);
+  let last = num(list[len(list) - 1]);
+  return [first, last];
+}
+
+export fn count_quality(slug, season, quality) {
+  let total = 0;
+  let list = episodes(slug, season);
+  for (episode in list) {
+    if (file_at(slug, season, episode, quality) != nil) {
+      total = total + 1;
+    }
+  }
+  return total;
+}
+
+export fn qualities_in_season(slug, season) {
+  let found = [];
+  let list = episodes(slug, season);
+  for (episode in list) {
+    let names = qualities(slug, season, episode);
+    for (name in names) {
+      if (not has(found, name)) {
+        push(found, name);
+      }
+    }
+  }
+  return sort(found);
+}
+
+export fn episodes_with_quality(slug, season, quality) {
+  let found = [];
+  let list = episodes(slug, season);
+  for (episode in list) {
+    if (file_at(slug, season, episode, quality) != nil) {
+      push(found, episode);
+    }
+  }
+  return found;
+}
+
 export fn qualities(slug, season, episode) {
   let entry = show(slug);
   if (entry == nil) {

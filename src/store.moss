@@ -13,7 +13,13 @@ fn defaults() {
     batch_limit: 50,
     silent: false,
     log_channel: 0,
-    store_channel: 0
+    store_channel: 0,
+    qualities: ["480p", "720p", "1080p"],
+    separator: "",
+    nav: [],
+    ad_on: false,
+    ad_text: "",
+    ad_url: ""
   };
 }
 
