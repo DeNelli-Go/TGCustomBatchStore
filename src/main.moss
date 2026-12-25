@@ -8,12 +8,28 @@ let failures = 0;
 
 store.boot();
 
+fn register() {
+  tg.call("setMyCommands", { commands: [
+    { command: "start", description: "open the bot" },
+    { command: "store", description: "keep what you send and get a link" },
+    { command: "genlink", description: "link for one post" },
+    { command: "batch", description: "link for a range of posts" },
+    { command: "settings", description: "every setting" },
+    { command: "id", description: "ids for you and a channel" },
+    { command: "help", description: "what I do" }
+  ] });
+  tg.call("setMyShortDescription", { short_description: "Keep a file, share a link that does not expire." });
+  tg.call("setMyDescription", { description: "Send or forward anything to me and I keep it in a private channel, then hand you a link. Every setting lives in /settings, so nothing needs a code edit." });
+  return nil;
+}
+
 let token = env("BOT_TOKEN");
 
 if (token == nil) {
   print("no bot token: set BOT_TOKEN and start me again");
 } else {
   print("moss store is listening as @" + tg.username());
+  register();
   while (true) {
     let updates = tg.call("getUpdates", { offset: offset, timeout: 20, allowed_updates: ["message", "callback_query"] });
     if (is_err(updates)) {
