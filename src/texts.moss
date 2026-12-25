@@ -64,7 +64,7 @@ export fn store_failed(why) {
 }
 
 export fn link_ready(url, count) {
-  return "<b>Link ready</b>\n<code>" + url + "</code>\n\n" + str(count) + " message(s) behind it. Anyone with the link can open it.";
+  return "<b>Link ready</b>\n<a href=\"" + url + "\">Tap to open</a>\n<code>" + url + "</code>\n\n" + str(count) + " message(s) behind it. Anyone with the link can open it.";
 }
 
 export fn not_a_link() {
