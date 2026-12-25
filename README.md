@@ -56,7 +56,7 @@ The image builds moss from GitHub at a pinned commit and runs the bot on Node 22
 1. Create a Railway project from this repository. `railway.json` builds the Dockerfile.
 2. Add a volume mounted at `/data`. The state file lives there.
 3. Set `BOT_TOKEN`, and on the first boot `ADMIN_IDS` and `STORE_CHANNEL`.
-4. Deploy. The log shows `moss store is listening as @yourbot`, then stays quiet.
+4. Deploy. The log shows `store is listening as @yourbot`, then stays quiet.
 
 | Variable | Needed | What it is |
 | --- | --- | --- |
