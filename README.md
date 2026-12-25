@@ -4,6 +4,8 @@
 
 <p align="center">A Telegram file store written in <a href="https://github.com/shamilhabeebnelli/moss">moss</a>. Keep a message, hand out a link that does not expire, and change every setting from inside the bot.</p>
 
+<p align="center"><a href="https://t.me/mossstore_nelli_bot">@mossstore_nelli_bot</a></p>
+
 ## What it does
 
 A message or a file comes in. The bot copies it into a private storage channel, and gives back a link like
