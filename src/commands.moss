@@ -100,6 +100,41 @@ fn resolve_target(text) -> result<any> {
   return ok({ chat: unwrap(answer).id, message: data.message });
 }
 
+fn retry_after(text) {
+  if (!contains(text, "retry after")) {
+    return 0;
+  }
+  let parts = split(text, "retry after ");
+  let tail = parts[len(parts) - 1];
+  let words = split(tail, " ");
+  let wait = parse_number(words[0]);
+  if (is_err(wait)) {
+    return 0;
+  }
+  return unwrap(wait);
+}
+
+fn copy_one(chat, source, id, protect, silent) -> result<any> {
+  let attempt = 0;
+  while (attempt < 3) {
+    let copied = tg.copy(chat, source, id, protect, silent);
+    if (is_ok(copied)) {
+      return copied;
+    }
+    let wait = retry_after(error_of(copied));
+    if (wait <= 0) {
+      return copied;
+    }
+    if (wait > 60) {
+      wait = 60;
+    }
+    print("flood wait " + str(wait) + "s before message " + str(id));
+    sleep(wait * 1000 + 500);
+    attempt = attempt + 1;
+  }
+  return tg.copy(chat, source, id, protect, silent);
+}
+
 fn deliver(chat, token, user) {
   let decoded = links.decode(token);
   if (is_err(decoded)) {
@@ -130,13 +165,21 @@ fn deliver(chat, token, user) {
   let sent = 0;
   let missing = 0;
   let index = data.start;
+  let pace = 0;
+  if (span > 20) {
+    pace = 50;
+  }
   while (index <= data.end) {
-    let copied = tg.copy(chat, data.chat, index, protect, silent);
+    let copied = copy_one(chat, data.chat, index, protect, silent);
     if (is_ok(copied)) {
       sent = sent + 1;
       autodel.schedule(chat, unwrap(copied).message_id, minutes);
     } else {
       missing = missing + 1;
+      print("could not send message " + str(index) + ": " + error_of(copied));
+    }
+    if (pace > 0) {
+      sleep(pace);
     }
     index = index + 1;
   }

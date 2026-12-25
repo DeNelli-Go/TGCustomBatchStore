@@ -19,6 +19,7 @@ let nextUpdate = 1;
 let nextMessage = 100;
 let calls = [];
 let members = {};
+let floodOnce = false;
 let waiters = [];
 
 const botName = "TestStoreBot";
@@ -45,6 +46,10 @@ const server = http.createServer((req, res) => {
       return respond(res, 200, { ok: true });
     }
     if (req.url === "/_control/calls") return respond(res, 200, { calls });
+    if (req.url === "/_control/flood") {
+      floodOnce = true;
+      return respond(res, 200, { ok: true });
+    }
     if (req.url === "/_control/member") {
       members[`${body.chat}:${body.user}`] = body.status;
       return respond(res, 200, { ok: true });
@@ -79,6 +84,10 @@ const server = http.createServer((req, res) => {
           return respond(res, 200, { ok: true, result: { message_id: body.message_id, chat: { id: body.chat_id }, text: body.text } });
         case "copyMessage":
           if (!body.from_chat_id) return respond(res, 400, { ok: false, description: "Bad Request: chat_id is empty" });
+          if (floodOnce) {
+            floodOnce = false;
+            return respond(res, 429, { ok: false, error_code: 429, description: "Too Many Requests: retry after 1" });
+          }
           return respond(res, 200, { ok: true, result: { message_id: nextMessage++ } });
         case "deleteMessage":
           return respond(res, 200, { ok: true, result: true });
@@ -241,6 +250,17 @@ try {
   const batchToken = batchLink ? (batchLink.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
   const batchDecoded = Buffer.from(batchToken.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
   check("a batch link covers the whole range", batchDecoded === "copy_-1001005555_1_5", batchDecoded);
+
+  const batchOfThree = Buffer.from("copy_-1009999_201_203").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await fetch(`http://127.0.0.1:${PORT}/_control/flood`, { method: "POST", body: "{}" });
+  const copiesBeforeBatch = copies().length;
+  await push(textMessage(2002, 2002, "/start " + batchOfThree));
+  const batchDone = await waitFor(() => edits().find((e) => String(e.chat_id) === "2002" && e.text.includes("Done. 3 sent")), 15000);
+  const batchCopies = copies().slice(copiesBeforeBatch).filter((c) => String(c.chat_id) === "2002").map((c) => c.message_id);
+  const inOrder = batchCopies.filter((id, i) => i === 0 || id !== batchCopies[i - 1]);
+  check("a batch of three delivers every message in order", JSON.stringify(inOrder) === JSON.stringify([201, 202, 203]), JSON.stringify(batchCopies));
+  check("a batch reports the whole set", !!batchDone, JSON.stringify(edits().slice(-2)));
+  check("a flood wait is retried instead of dropping the message", copies().length - copiesBeforeBatch >= 4, String(copies().length - copiesBeforeBatch));
 
   await push(textMessage(3003, 3003, "/genlink"));
   const refused = await waitFor(() => sent().find((m) => String(m.chat_id) === "3003" && m.text && m.text.includes("Only an admin")));
