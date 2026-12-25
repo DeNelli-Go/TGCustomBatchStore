@@ -74,8 +74,18 @@ fn batch_options() {
   return [10, 20, 50, 100, 200];
 }
 
+fn list_text(items, sep) {
+  let parts = [];
+  if (type(items) == "list") {
+    for (item in items) {
+      push(parts, str(item));
+    }
+  }
+  return join(parts, sep);
+}
+
 fn panel_text() {
-  let s = store.settings();
+  let s = store.merged();
   let text = "<b>Settings</b>\n";
   text = text + "\nProtect content: <b>" + flag(s.protect) + "</b>";
   text = text + "\nSilent send: <b>" + flag(s.silent) + "</b>";
@@ -85,7 +95,7 @@ fn panel_text() {
   text = text + "\nForce subscribe: <b>" + str(len(s.fsub)) + "</b>";
   text = text + "\nLog channel: <b>" + channel_text(s.log_channel) + "</b>";
   text = text + "\nStorage channel: <b>" + channel_text(s.store_channel) + "</b>";
-  text = text + "\nQualities: <b>" + join(s.qualities, ", ") + "</b>";
+  text = text + "\nQualities: <b>" + list_text(s.qualities, ", ") + "</b>";
   text = text + "\nAd line: <b>" + flag(s.ad_on) + "</b>";
   text = text + "\nSeparator: <b>" + separator_text(s.separator) + "</b>";
   text = text + "\nAdmins: <b>" + str(len(s.admins)) + "</b>";
@@ -147,7 +157,7 @@ fn qualities_view() {
   }
   push(rows, [tg.button("Add qualities", "qa:add")]);
   push(rows, [tg.button("Back", "p")]);
-  let text = "<b>Qualities</b>\nThe choices /upload offers and a show link shows.\n\n" + join(list, ", ");
+  let text = "<b>Qualities</b>\nThe choices /upload offers and a show link shows.\n\n" + list_text(list, ", ");
   return { text: text, markup: tg.keyboard(rows) };
 }
 
@@ -165,7 +175,7 @@ fn nav_view() {
   if (len(list) == 0) {
     text = text + "none yet";
   } else {
-    text = text + join(list, "\n");
+    text = text + list_text(list, "\n");
   }
   return { text: text, markup: tg.keyboard(rows) };
 }

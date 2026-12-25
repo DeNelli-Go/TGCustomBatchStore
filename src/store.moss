@@ -106,6 +106,24 @@ export fn boot() {
   if (state.settings == nil) {
     state.settings = defaults();
   }
+  let base = defaults();
+  for (key in keys(base)) {
+    if (state.settings[key] == nil) {
+      state.settings[key] = base[key];
+    }
+  }
+  if (type(state.settings.qualities) != "list") {
+    state.settings.qualities = base.qualities;
+  }
+  if (type(state.settings.nav) != "list") {
+    state.settings.nav = [];
+  }
+  if (type(state.settings.fsub) != "list") {
+    state.settings.fsub = [];
+  }
+  if (type(state.settings.admins) != "list") {
+    state.settings.admins = [];
+  }
   if (state.links == nil) {
     state.links = {};
   }
@@ -118,6 +136,7 @@ export fn boot() {
   if (state.requests == nil) {
     state.requests = {};
   }
+  save();
   return nil;
 }
 
@@ -127,6 +146,19 @@ export fn path() {
 
 export fn settings() {
   return state.settings;
+}
+
+export fn merged() {
+  let base = defaults();
+  let out = {};
+  for (key in keys(base)) {
+    if (state.settings[key] == nil) {
+      out[key] = base[key];
+    } else {
+      out[key] = state.settings[key];
+    }
+  }
+  return out;
 }
 
 export fn get(key) {
