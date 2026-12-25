@@ -28,6 +28,10 @@ export fn bad_link() {
   return "That link is not one of mine. Ask the sender for it again.";
 }
 
+export fn batch_menu(count) {
+  return "<b>" + str(count) + " items in this batch</b>\nTap a number to get that one, or send the whole batch.";
+}
+
 export fn fetching() {
   return "<i>Fetching your content…</i>";
 }

@@ -252,9 +252,12 @@ try {
   check("a batch link covers the whole range", batchDecoded === "copy_-1001005555_1_5", batchDecoded);
 
   const batchOfThree = Buffer.from("copy_-1009999_201_203").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  await push(textMessage(2002, 2002, "/start " + batchOfThree));
+  const menu = await waitFor(() => sent().find((m) => m.text && m.text.includes("items in this batch")));
+  check("a batch link opens a menu instead of dumping it all", !!menu && JSON.stringify(menu.reply_markup || {}).includes("ball:"), JSON.stringify(menu && menu.reply_markup));
   await fetch(`http://127.0.0.1:${PORT}/_control/flood`, { method: "POST", body: "{}" });
   const copiesBeforeBatch = copies().length;
-  await push(textMessage(2002, 2002, "/start " + batchOfThree));
+  await push(callback(2002, 2002, "ball:" + batchOfThree, 77));
   const batchDone = await waitFor(() => edits().find((e) => String(e.chat_id) === "2002" && e.text.includes("Done. 3 sent")), 15000);
   const batchCopies = copies().slice(copiesBeforeBatch).filter((c) => String(c.chat_id) === "2002").map((c) => c.message_id);
   const inOrder = batchCopies.filter((id, i) => i === 0 || id !== batchCopies[i - 1]);

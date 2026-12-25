@@ -135,6 +135,30 @@ fn copy_one(chat, source, id, protect, silent) -> result<any> {
   return tg.copy(chat, source, id, protect, silent);
 }
 
+fn batch_menu(chat, token, data) {
+  let span = data.end - data.start + 1;
+  let rows = [];
+  push(rows, [tg.button("Send all " + str(span), "ball:" + token)]);
+  if (span <= 20) {
+    let row = [];
+    let index = 0;
+    while (index < span) {
+      push(row, tg.button(str(index + 1), "b" + str(index + 1) + ":" + token));
+      if (len(row) == 5) {
+        push(rows, row);
+        row = [];
+      }
+      index = index + 1;
+    }
+    if (len(row) > 0) {
+      push(rows, row);
+    }
+  }
+  push(rows, [tg.button("Close", "bx")]);
+  tg.send(chat, texts.batch_menu(span), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
 fn deliver(chat, token, user) {
   let decoded = links.decode(token);
   if (is_err(decoded)) {
@@ -153,6 +177,16 @@ fn deliver(chat, token, user) {
     tg.send(chat, texts.too_large(limit), nil, nil, nil);
     return nil;
   }
+  if (span > 1) {
+    batch_menu(chat, token, data);
+    return nil;
+  }
+  deliver_range(chat, token, data, user, data.start, data.end);
+  return nil;
+}
+
+fn deliver_range(chat, token, data, user, first, last) {
+  let span = last - first + 1;
   let protect = store.get("protect");
   let silent = store.get("silent");
   let minutes = store.get("autodelete");
@@ -164,12 +198,12 @@ fn deliver(chat, token, user) {
   }
   let sent = 0;
   let missing = 0;
-  let index = data.start;
+  let index = first;
   let pace = 0;
   if (span > 20) {
     pace = 50;
   }
-  while (index <= data.end) {
+  while (index <= last) {
     let copied = copy_one(chat, data.chat, index, protect, silent);
     if (is_ok(copied)) {
       sent = sent + 1;
@@ -339,9 +373,78 @@ fn route(chat, message, user, text) {
   return nil;
 }
 
+fn is_batch_action(data) {
+  let head = split(data, ":")[0];
+  if (head == "ball" or head == "bx") {
+    return true;
+  }
+  if (slice(head, 0, 1) == "b" and len(head) > 1) {
+    return true;
+  }
+  return false;
+}
+
+fn batch_callback(query) {
+  let data = query.data;
+  let message = query.message;
+  if (message == nil) {
+    return nil;
+  }
+  let chat = message.chat.id;
+  let user = 0;
+  if (query.from != nil) {
+    user = query.from.id;
+  }
+  if (data == "bx") {
+    tg.answer_callback(query.id, "Closed.");
+    tg.remove(chat, message.message_id);
+    return nil;
+  }
+  let parts = split(data, ":");
+  if (len(parts) < 2) {
+    tg.answer_callback(query.id, "That link is not one of mine.");
+    return nil;
+  }
+  let token = parts[1];
+  let decoded = links.decode(token);
+  if (is_err(decoded)) {
+    tg.answer_callback(query.id, "That link is not one of mine.");
+    return nil;
+  }
+  let link_data = unwrap(decoded);
+  if (len(blocked_channels(user)) > 0) {
+    tg.answer_callback(query.id, "Join the channels first.");
+    return nil;
+  }
+  let head = parts[0];
+  if (head == "ball") {
+    tg.answer_callback(query.id, "Sending all.");
+    deliver_range(chat, token, link_data, user, link_data.start, link_data.end);
+    return nil;
+  }
+  let index = parse_number(slice(head, 1, len(head)));
+  if (is_err(index)) {
+    tg.answer_callback(query.id, "That choice is not there.");
+    return nil;
+  }
+  let wanted = link_data.start + unwrap(index) - 1;
+  if (wanted > link_data.end) {
+    tg.answer_callback(query.id, "That choice is not there.");
+    return nil;
+  }
+  tg.answer_callback(query.id, "Sending.");
+  deliver_range(chat, token, link_data, user, wanted, wanted);
+  return nil;
+}
+
 export fn handle(update) {
   if (update.callback_query != nil) {
-    panel.handle_callback(update.callback_query);
+    let query = update.callback_query;
+    if (query.data != nil and is_batch_action(query.data)) {
+      batch_callback(query);
+      return nil;
+    }
+    panel.handle_callback(query);
     return nil;
   }
   let message = update.message;
