@@ -248,9 +248,13 @@ export fn handle_callback(query) {
   if (head == "p") {
     tg.answer_callback(query.id, nil);
   } else if (head == "t") {
-    let value = store.toggle(tail);
+    let key = tail;
+    if (tail == "public") {
+      key = "allow_public";
+    }
+    let value = store.toggle(key);
     view = home_view();
-    tg.answer_callback(query.id, tail + " " + flag(value));
+    tg.answer_callback(query.id, key + " " + flag(value));
   } else if (head == "a") {
     let value = cycle(auto_options(), store.get("autodelete"));
     store.set_value("autodelete", value);

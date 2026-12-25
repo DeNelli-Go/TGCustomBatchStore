@@ -182,7 +182,7 @@ try {
   check("a forwarded file is copied into the storage channel", copies().some((c) => String(c.chat_id) === "-1009999" && String(c.from_chat_id) === "1001"), JSON.stringify(copies()));
   check("the admin gets a share link back", !!kept, JSON.stringify(lastSentTo(1001)));
 
-  const token = kept ? kept.text.split("?start=")[1].split("<")[0] : "";
+  const token = kept ? (kept.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
   const decoded = Buffer.from(token.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
   check("the link decodes to the stored copy", /^copy_-1009999_\d+_\d+$/.test(decoded), decoded);
 
@@ -238,7 +238,7 @@ try {
     const m = sent().filter((x) => x.text && x.text.includes("Link ready"));
     return m.length > linksBefore ? m[m.length - 1] : null;
   });
-  const batchToken = batchLink ? batchLink.text.split("?start=")[1].split("<")[0] : "";
+  const batchToken = batchLink ? (batchLink.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
   const batchDecoded = Buffer.from(batchToken.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
   check("a batch link covers the whole range", batchDecoded === "copy_-1001005555_1_5", batchDecoded);
 
