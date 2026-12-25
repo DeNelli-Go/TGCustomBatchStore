@@ -169,7 +169,7 @@ try {
   await push(textMessage(1001, 1001, "/start"));
   const home = await waitFor(() => {
     const m = lastSentTo(1001);
-    return m && m.text && m.text.includes("Moss Store") ? m : null;
+    return m && m.text && m.text.includes("TGCustomBatchStore") ? m : null;
   });
   check("/start sends the home text", !!home, JSON.stringify(lastSentTo(1001)));
   check("/start carries the settings button for an admin", !!home && JSON.stringify(home.reply_markup || {}).includes("t:protect"));

@@ -1,7 +1,7 @@
 module texts;
 
 export fn home() {
-  return "<b>Moss Store</b>\n<i>Files and messages, kept here and reachable by one link.</i>\n\nForward anything to me and I keep it, then hand you a link that does not expire.\n\n/help shows every command. /settings changes how I behave.";
+  return "<b>TGCustomBatchStore</b>\n<i>Files and messages, kept here and reachable by one link.</i>\n\nForward anything to me and I keep it, then hand you a link that does not expire.\n\n/help shows every command. /settings changes how I behave.";
 }
 
 export fn help() {
@@ -9,7 +9,7 @@ export fn help() {
 }
 
 export fn about() {
-  return "<b>Moss Store</b>\nWritten in <a href=\"https://github.com/shamilhabeebnelli/moss\">moss</a>, a language with its own compiler, bytecode machine and Rust engine.\n\nOwner: <a href=\"https://denelli.in\">denelli.in</a>";
+  return "<b>TGCustomBatchStore</b>\nWritten in <a href=\"https://github.com/shamilhabeebnelli/moss\">moss</a>, a language with its own compiler, bytecode machine and Rust engine.\n\nOwner: <a href=\"https://denelli.in\">denelli.in</a>";
 }
 
 export fn privacy() {

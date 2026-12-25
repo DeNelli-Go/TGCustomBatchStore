@@ -18,8 +18,8 @@ fn register() {
     { command: "id", description: "ids for you and a channel" },
     { command: "help", description: "what I do" }
   ] });
-  tg.call("setMyShortDescription", { short_description: "Keep a file, share a link that does not expire." });
-  tg.call("setMyDescription", { description: "Send or forward anything to me and I keep it in a private channel, then hand you a link. Every setting lives in /settings, so nothing needs a code edit." });
+  tg.call("setMyShortDescription", { short_description: "TGCustomBatchStore: keep a file, share a link that does not expire." });
+  tg.call("setMyDescription", { description: "TGCustomBatchStore keeps what you send or forward, then hands you a link that does not expire. Every setting lives in /settings, so nothing needs a code edit." });
   return nil;
 }
 
