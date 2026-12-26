@@ -48,7 +48,9 @@ if (token == nil) {
       let list = unwrap(updates);
       for (update in list) {
         offset = update.update_id + 1;
+        print("update " + str(update.update_id));
         commands.handle(update);
+        print("handled " + str(update.update_id));
       }
     }
     autodel.sweep();
