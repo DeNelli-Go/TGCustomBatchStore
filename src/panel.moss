@@ -196,6 +196,11 @@ fn admins_view() {
   return { text: text, markup: tg.keyboard(rows) };
 }
 
+export fn cancel(user) {
+  awaiting[str(user)] = nil;
+  return nil;
+}
+
 export fn open(chat, user) {
   if (!store.is_admin(user)) {
     tg.send(chat, texts.only_admins(), nil, nil, nil);

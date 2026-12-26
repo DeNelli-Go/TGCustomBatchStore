@@ -766,18 +766,20 @@ export fn handle(update) {
   if (message.from != nil) {
     user = message.from.id;
   }
+  if (message.text != nil) {
+    let typed = trim(message.text);
+    if (len(typed) > 0 and slice(typed, 0, 1) == "/") {
+      upload_state[str(user)] = nil;
+      panel.cancel(user);
+      route(chat.id, message, user, typed);
+      return nil;
+    }
+  }
   if (panel.take_input(chat.id, user, message)) {
     return nil;
   }
   if (upload_input(chat.id, user, message)) {
     return nil;
-  }
-  if (message.text != nil) {
-    let text = trim(message.text);
-    if (len(text) > 0 and slice(text, 0, 1) == "/") {
-      route(chat.id, message, user, text);
-      return nil;
-    }
   }
   keep(chat.id, message, user);
   return nil;

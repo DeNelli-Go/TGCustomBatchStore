@@ -284,6 +284,13 @@ try {
   const stateAfterUpload = state();
   check("the catalog holds the file at show/season/episode/quality", !!(stateAfterUpload.catalog["breaking-bad"] || {}).seasons, JSON.stringify(stateAfterUpload.catalog).slice(0, 200));
 
+  await push(textMessage(1001, 1001, "/upload"));
+  await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("What is the show called")));
+  const beforeEscape = sent().length;
+  await push(textMessage(1001, 1001, "/start"));
+  const escaped = await waitFor(() => sent().slice(beforeEscape).find((m) => m.text && m.text.includes("Files and messages, kept here")));
+  check("a command gets through even while an upload is half done", !!escaped, JSON.stringify(lastSentTo(1001)));
+
   await push(callback(1001, 1001, "na:add", 42));
   await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("Label|https://link")));
   await push(textMessage(1001, 1001, "Movies|https://t.me/movies"));
