@@ -167,6 +167,21 @@ export fn boot() {
   if (state.requests == nil) {
     state.requests = {};
   }
+  let env_admins = env("ADMIN_IDS");
+  if (env_admins != nil) {
+    for (id in numbers_from(env_admins)) {
+      let known = false;
+      for (existing in state.settings.admins) {
+        if (existing == id) {
+          known = true;
+        }
+      }
+      if (!known) {
+        push(state.settings.admins, id);
+        print("admin added from ADMIN_IDS: " + str(id));
+      }
+    }
+  }
   save();
   return nil;
 }
