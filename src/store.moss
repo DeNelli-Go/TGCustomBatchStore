@@ -316,7 +316,7 @@ export fn load_pending(user) {
     return nil;
   }
   for (item in state.pending) {
-    if (item.user == user) {
+    if (item.user != nil and item.user == user) {
       return item;
     }
   }
@@ -327,7 +327,7 @@ export fn save_pending(user, record) {
   let kept = [];
   if (type(state.pending) == "list") {
     for (item in state.pending) {
-      if (item.user != user) {
+      if (item.user != nil and item.user != user) {
         push(kept, item);
       }
     }
