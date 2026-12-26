@@ -600,7 +600,8 @@ fn upload_start(chat, user) {
     tg.send(chat, texts.only_admins(), nil, nil, nil);
     return nil;
   }
-  put_state(user, { step: "title", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" });
+  let fresh = { step: "title", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" };
+  put_state(user, fresh);
   tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
   return nil;
 }
