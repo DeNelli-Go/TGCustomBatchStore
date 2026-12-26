@@ -128,7 +128,7 @@ export fn upload_ask_kind(title) {
 }
 
 export fn upload_ask_languages(title) {
-  return " " + title + " \nWhich language is it? If there is more than one, send them comma separated, like this:\n\nMalayalam, Tamil\n\nSend the language, or the languages in that format.";
+  return " " + title + " \nWhich language is it? If there is more than one, send them comma separated, like this:\n\nMalayalam, Tamil\n\nSend the language, or the languages in that format, or tap Skip to go without one.";
 }
 
 export fn upload_ask_seasons(title) {
@@ -216,6 +216,9 @@ export fn upload_pick_language(list) {
 }
 
 export fn upload_ask_combined_count(title, language) {
+  if (len(str(language)) == 0) {
+    return " How many files in this batch? \nType the number, and the batch closes once that many have arrived.";
+  }
   return " How many files in the " + language + " batch? \nType the number, and the batch closes once that many have arrived.";
 }
 
@@ -224,10 +227,16 @@ export fn combined_short(arrived, target, quality) {
 }
 
 export fn upload_pick_quality(title, language) {
+  if (len(str(language)) == 0) {
+    return " " + title + " \nPick the quality for this batch.";
+  }
   return " " + title + " · " + language + " \nPick the quality for this batch.";
 }
 
 export fn upload_send_batch(title, language, quality) {
+  if (len(str(language)) == 0) {
+    return " Send the files for " + title + " · " + quality + ".\nSend them together in one go, in the order they should be delivered.";
+  }
   return " Send the files for " + title + " · " + language + " · " + quality + ".\nSend them together in one go, in the order they should be delivered.";
 }
 
