@@ -677,6 +677,7 @@ fn upload_input(chat, user, message) -> bool {
   if (state == nil) {
     return false;
   }
+  print("wizard " + str(state.step));
   if (state.step == "title") {
     if (message.text == nil) {
       tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
@@ -1079,6 +1080,7 @@ fn id_command(chat, message) {
 fn route(chat, message, user, text) {
   let name = command_name(first_word(text));
   let args = args_of(text);
+  print("cmd " + name);
   if (name == "/start") {
     start(chat, user, args);
     return nil;
