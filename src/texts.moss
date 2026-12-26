@@ -5,7 +5,7 @@ export fn home() {
 }
 
 export fn help() {
-  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /del remove a show, like /del series-a\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
+  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /del remove a show, like /del series-a\n /merge fold one show into another, like /merge series-b-2 series-b\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
 }
 
 export fn about() {
@@ -193,4 +193,12 @@ export fn del_missing(slug) {
 
 export fn del_done(slug) {
   return "Deleted " + slug + ". Its link no longer works.";
+}
+
+export fn merge_usage() {
+  return "Send /merge and two names, the duplicate first and the show to keep second, like /merge series-b-2 series-b.";
+}
+
+export fn merge_done(from, to) {
+  return "Moved everything from " + from + " into " + to + ", then dropped " + from + ". The link for " + to + " now shows the whole run.";
 }
