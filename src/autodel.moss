@@ -22,16 +22,24 @@ export fn sweep() {
   let now = clock();
   let kept = [];
   let removed = 0;
+  let dropped = 0;
   for (item in items) {
-    if (item.at <= now) {
-      tg.remove(item.chat, item.message);
-      removed = removed + 1;
+    if (item.at == nil or item.message == nil) {
+      dropped = dropped + 1;
     } else {
-      push(kept, item);
+      if (item.at <= now) {
+        tg.remove(item.chat, item.message);
+        removed = removed + 1;
+      } else {
+        push(kept, item);
+      }
     }
   }
-  if (removed > 0) {
+  if (removed > 0 or dropped > 0) {
     store.set_pending(kept);
+  }
+  if (dropped > 0) {
+    print("autodel: dropped " + str(dropped) + " records that were not auto deletes");
   }
   return removed;
 }
