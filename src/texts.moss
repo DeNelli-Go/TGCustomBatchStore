@@ -1,19 +1,19 @@
 module texts;
 
 export fn home() {
-  return "<b>TGCustomBatchStore</b>\n<i>Files and messages, kept here and reachable by one link.</i>\n\nForward anything to me and I keep it, then hand you a link that does not expire.\n\n/help shows every command. /settings changes how I behave.";
+  return " TGCustomBatchStore \n Files and messages, kept here and reachable by one link. \n\nForward anything to me and I keep it, then hand you a link that does not expire.\n\n/help shows every command. /settings changes how I behave.";
 }
 
 export fn help() {
-  return "<b>Commands</b>\n\n<b>/start</b> open the bot\n<b>/store</b> keep what you send me and get a link\n<b>/genlink</b> link for one post, as a reply or with a post link\n<b>/batch</b> link for a range, like /batch first_link last_link\n<b>/settings</b> every setting, changed right here\n<b>/id</b> your id, this chat's id, a forwarded channel's id\n<b>/about</b> what I am built with\n<b>/privacy</b> what I keep";
+  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
 }
 
 export fn about() {
-  return "<b>TGCustomBatchStore</b>\nWritten in <a href=\"https://github.com/shamilhabeebnelli/moss\">moss</a>, a language with its own compiler, bytecode machine and Rust engine.\n\nOwner: <a href=\"https://denelli.in\">denelli.in</a>";
+  return " TGCustomBatchStore \nWritten in moss, a language with its own compiler, bytecode machine and Rust engine.\n\nOwner: denelli.in ";
 }
 
 export fn privacy() {
-  return "<b>Privacy</b>\nI keep a settings file and a count of how often each link is opened. I do not keep your messages: files stay in a private channel, and links are read from there.";
+  return " Privacy \nI keep a settings file and a count of how often each link is opened. I do not keep your messages: files stay in a private channel, and links are read from there.";
 }
 
 export fn unknown() {
@@ -29,18 +29,18 @@ export fn bad_link() {
 }
 
 export fn batch_menu(count) {
-  return "<b>" + str(count) + " items in this batch</b>\nTap a number to get that one, or send the whole batch.";
+  return " " + str(count) + " items in this batch \nTap a number to get that one, or send the whole batch.";
 }
 
 export fn fetching() {
-  return "<i>Fetching your content…</i>";
+  return " Fetching your content… ";
 }
 
 export fn delivered(sent, missing) {
   if (missing == 0) {
-    return "<i>Done. " + str(sent) + " sent.</i>";
+    return " Done. " + str(sent) + " sent. ";
   }
-  return "<i>Done. " + str(sent) + " sent, " + str(missing) + " could not be read.</i>";
+  return " Done. " + str(sent) + " sent, " + str(missing) + " could not be read. ";
 }
 
 export fn too_large(limit) {
@@ -48,7 +48,7 @@ export fn too_large(limit) {
 }
 
 export fn join_first() {
-  return "<b>Join first</b>\nThis content is for members of the channels below. Join, then press retry.";
+  return " Join first \nThis content is for members of the channels below. Join, then press retry.";
 }
 
 export fn genlink_usage() {
@@ -68,7 +68,7 @@ export fn store_failed(why) {
 }
 
 export fn link_ready(url, count) {
-  return "<b>Link ready</b>\n<a href=\"" + url + "\">Tap to open</a>\n<code>" + url + "</code>\n\n" + str(count) + " message(s) behind it. Anyone with the link can open it.";
+  return " Link ready \n Tap to open \n " + url + " \n\n" + str(count) + " message(s) behind it. Anyone with the link can open it.";
 }
 
 export fn not_a_link() {
@@ -80,15 +80,15 @@ export fn bad_channel_input() {
 }
 
 export fn channel_set(role, title) {
-  return "<b>" + role + "</b> is now " + title + ".";
+  return " " + role + " is now " + title + ".";
 }
 
 export fn channel_cleared(role) {
-  return "<b>" + role + "</b> is cleared.";
+  return " " + role + " is cleared.";
 }
 
 export fn admin_added(user) {
-  return "Admin added: <code>" + str(user) + "</code>";
+  return "Admin added: " + str(user) + " ";
 }
 
 export fn admin_bad() {
@@ -96,57 +96,77 @@ export fn admin_bad() {
 }
 
 export fn link_log(url, count, user) {
-  return "<b>New link</b>\n<code>" + url + "</code>\n" + str(count) + " message(s), by <code>" + str(user) + "</code>";
+  return " New link \n " + url + " \n" + str(count) + " message(s), by " + str(user) + " ";
 }
 
 export fn open_log(url, user, sent) {
-  return "<b>Link opened</b>\n<code>" + url + "</code>\nby <code>" + str(user) + "</code>, " + str(sent) + " sent";
-}
-
-export fn seasons_menu(title, count) {
-  return "<b>" + title + "</b>\n" + str(count) + " season(s). Pick one.";
-}
-
-export fn episodes_menu(title, season, count) {
-  return "<b>" + title + "</b>\nSeason " + season + ", " + str(count) + " episode(s). Pick one.";
-}
-
-export fn quality_menu(title, season, episode) {
-  return "<b>" + title + "</b>\nSeason " + season + ", episode " + episode + ". Pick a quality.";
+  return " Link opened \n " + url + " \nby " + str(user) + ", " + str(sent) + " sent";
 }
 
 export fn show_missing() {
-  return "That show is not in the catalog yet.";
+  return "That title is not in the catalog yet.";
+}
+
+export fn nothing_here() {
+  return "There is nothing here yet.";
 }
 
 export fn upload_ask_title() {
-  return "What is the show called? Send the name.";
+  return " What are you adding? \nSend the name.";
 }
 
-export fn upload_ask_season(title) {
-  return "Season number for <b>" + title + "</b>? Send a number.";
+export fn upload_ask_kind(title) {
+  return " " + title + " \nIs it a movie or a series?";
 }
 
-export fn upload_ask_episode(title, season) {
-  return "Episode number in <b>" + title + "</b> season " + season + "? Send a number.";
+export fn upload_ask_languages(title) {
+  return " " + title + " \nWhich language is it? If there is more than one, send them comma separated, like this:\n\nMalayalam, Tamil\n\nSend the language, or the languages in that format.";
 }
 
-export fn upload_ask_quality(title, season, episode) {
-  return "Quality for <b>" + title + "</b> " + season + "x" + episode + "?";
+export fn upload_ask_seasons(title) {
+  return " " + title + " \nHow many seasons does it have? Send a number, like 3.";
 }
 
-export fn upload_ask_file(title, season, episode, quality) {
-  return "Now send the file for <b>" + title + "</b> " + season + "x" + episode + " " + quality + ".";
+export fn upload_ask_episodes(title, season) {
+  return " " + title + " \nHow many episodes are in season " + str(season) + "? Send a number, like 12.";
 }
 
-export fn upload_saved(title, url) {
-  return "<b>Saved</b>\n" + title + "\n<code>" + url + "</code>\n<a href=\"" + url + "\">Tap to open</a>";
+export fn upload_ask_quality(label) {
+  return " " + label + " \nPick a quality.";
+}
+
+export fn upload_ask_file(label, quality) {
+  return "Now send the file for " + label + " " + quality + ".";
+}
+
+export fn upload_saved(label, quality) {
+  return " Saved \n" + label + " " + quality + "\nAdd another with Back, or press Finish to get the link.";
+}
+
+export fn upload_finished(url) {
+  return " Link ready \n Tap to open \n " + url + " \n\nAnyone with the link can open it.";
 }
 
 export fn upload_bad_number() {
   return "Send a plain number, like 1.";
 }
 
-export fn nothing_here() {
-  return "There is nothing here yet.";
+export fn movie_language_menu(title) {
+  return " " + title + " \nPick a language.";
+}
+
+export fn movie_quality_menu(title, language) {
+  return " " + title + " \n" + language + "\nPick a quality.";
+}
+
+export fn season_menu(title, count) {
+  return " " + title + " \n" + str(count) + " season(s). Pick one.";
+}
+
+export fn episode_menu(title, season) {
+  return " " + title + " \nSeason " + str(season) + ". Pick an episode.";
+}
+
+export fn episode_quality_menu(title, season, episode) {
+  return " " + title + " \nSeason " + str(season) + ", episode " + str(episode) + ". Pick a quality.";
 }
