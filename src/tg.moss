@@ -18,6 +18,79 @@ fn token() {
   return value;
 }
 
+fn digits_of(text) {
+  let out = "";
+  let index = 0;
+  while (index < len(text)) {
+    let ch = slice(text, index, index + 1);
+    let is_digit = ch == "0" or ch == "1" or ch == "2" or ch == "3" or ch == "4" or ch == "5" or ch == "6" or ch == "7" or ch == "8" or ch == "9";
+    if (is_digit) {
+      out = out + ch;
+    } else {
+      if (len(out) > 0) {
+        return out;
+      }
+    }
+    index = index + 1;
+  }
+  return out;
+}
+
+fn is_flood(message) {
+  let text = lower(str(message));
+  if (len(split(text, "too many requests")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "retry after")) >= 2) {
+    return true;
+  }
+  return false;
+}
+
+fn retry_wait(message) {
+  let parts = split(lower(str(message)), "retry after");
+  if (len(parts) < 2) {
+    return 1;
+  }
+  let seconds = digits_of(parts[1]);
+  if (len(seconds) == 0) {
+    return 1;
+  }
+  let value = num(seconds);
+  if (value < 1) {
+    return 1;
+  }
+  if (value > 30) {
+    return 30;
+  }
+  return value;
+}
+
+fn call_retry(method, payload) -> result<any> {
+  let answer = call(method, payload);
+  let attempt = 0;
+  while (attempt < 3) {
+    if (is_ok(answer)) {
+      return answer;
+    }
+    let why = error_of(answer);
+    if (is_flood(why) == false) {
+      print("send failed: " + why);
+      return answer;
+    }
+    if (attempt >= 2) {
+      print("send gave up after three tries: " + why);
+      return answer;
+    }
+    let wait = retry_wait(why);
+    print("rate limited on " + method + ", waiting " + str(wait) + "s then trying again");
+    sleep(wait * 1000 + 250);
+    attempt = attempt + 1;
+    answer = call(method, payload);
+  }
+  return answer;
+}
+
 export fn call(method, payload) -> result<any> {
   let url = api_root() + "/bot" + token() + "/" + method;
   let answer = http_post(url, json_stringify(payload), { "content-type": "application/json" });
@@ -68,7 +141,7 @@ export fn send(chat, text, markup, silent, protect) -> result<any> {
   if (protect == true) {
     payload.protect_content = true;
   }
-  return call("sendMessage", payload);
+  return call_retry("sendMessage", payload);
 }
 
 export fn edit(chat, message_id, text, markup) -> result<any> {
@@ -76,7 +149,7 @@ export fn edit(chat, message_id, text, markup) -> result<any> {
   if (markup != nil) {
     payload.reply_markup = markup;
   }
-  return call("editMessageText", payload);
+  return call_retry("editMessageText", payload);
 }
 
 export fn copy(to_chat, from_chat, message_id, protect, silent) -> result<any> {
