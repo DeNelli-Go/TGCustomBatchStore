@@ -47,6 +47,29 @@ fn is_flood(message) {
   return false;
 }
 
+fn is_network(message) {
+  let text = lower(str(message));
+  if (len(split(text, "etimedout")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "enetunreach")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "econnreset")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "enotfound")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "aggregateerror")) >= 2) {
+    return true;
+  }
+  if (len(split(text, "timed out")) >= 2) {
+    return true;
+  }
+  return false;
+}
+
 fn retry_wait(message) {
   let parts = split(lower(str(message)), "retry after");
   if (len(parts) < 2) {
@@ -74,7 +97,9 @@ fn call_retry(method, payload) -> result<any> {
       return answer;
     }
     let why = error_of(answer);
-    if (is_flood(why) == false) {
+    let flood = is_flood(why);
+    let network = is_network(why);
+    if (flood == false and network == false) {
       print("send failed: " + why);
       return answer;
     }
@@ -82,8 +107,11 @@ fn call_retry(method, payload) -> result<any> {
       print("send gave up after three tries: " + why);
       return answer;
     }
-    let wait = retry_wait(why);
-    print("rate limited on " + method + ", waiting " + str(wait) + "s then trying again");
+    let wait = 2;
+    if (flood) {
+      wait = retry_wait(why);
+    }
+    print("send failed (" + str(wait) + "s wait, try " + str(attempt + 1) + " of 2): " + why);
     sleep(wait * 1000 + 250);
     attempt = attempt + 1;
     answer = call(method, payload);
