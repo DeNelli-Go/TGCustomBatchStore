@@ -8,12 +8,16 @@ let failures = 0;
 
 store.boot();
 
+print("build: wizard persistence, del, stray guard");
+
 fn register() {
   tg.call("setMyCommands", { commands: [
     { command: "start", description: "open the bot" },
     { command: "store", description: "keep what you send and get a link" },
     { command: "genlink", description: "link for one post" },
     { command: "batch", description: "link for a range of posts" },
+    { command: "upload", description: "add a movie or a series" },
+    { command: "del", description: "remove a show" },
     { command: "settings", description: "every setting" },
     { command: "id", description: "ids for you and a channel" },
     { command: "help", description: "what I do" }
