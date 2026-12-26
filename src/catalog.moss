@@ -24,9 +24,6 @@ export fn slug_for(title) {
   }
   for (key in keys(shows)) {
     let other = shows[key];
-    if (other == nil) {
-      continue;
-    }
     if (other.title != nil and lower(trim(str(other.title))) == wanted) {
       return key;
     }
@@ -173,11 +170,6 @@ export fn add_file(slug, season, episode, quality, chat, message) {
   let quality_map = season_map[episode_key];
   quality_map[quality] = { chat: chat, message: message };
   store.save();
-  return nil;
-}
-
-export fn remove(slug) {
-  store.drop_show(slug);
   return nil;
 }
 
