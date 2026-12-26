@@ -16,12 +16,23 @@ fn clean(title) {
 
 export fn slug_for(title) {
   let base = clean(title);
-  let taken = store.catalog()[base];
-  if (taken == nil) {
+  let wanted = lower(trim(title));
+  let shows = store.catalog();
+  let entry = shows[base];
+  if (entry != nil and entry.title != nil and lower(trim(str(entry.title))) == wanted) {
+    return base;
+  }
+  for (key in keys(shows)) {
+    let other = shows[key];
+    if (other.title != nil and lower(trim(str(other.title))) == wanted) {
+      return key;
+    }
+  }
+  if (entry == nil) {
     return base;
   }
   let n = 2;
-  while (store.catalog()[base + "-" + str(n)] != nil) {
+  while (shows[base + "-" + str(n)] != nil) {
     n = n + 1;
   }
   return base + "-" + str(n);
