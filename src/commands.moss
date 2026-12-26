@@ -8,7 +8,33 @@ import "autodel.moss" as autodel;
 import "panel.moss" as panel;
 import "catalog.moss" as catalog;
 
-let upload_state = {};
+fn state_of(user) {
+  let all = store.get("pending");
+  if (all == nil) {
+    return nil;
+  }
+  return all[str(user)];
+}
+
+fn put_state(user, state) {
+  let all = store.get("pending");
+  if (all == nil) {
+    all = {};
+  }
+  all[str(user)] = state;
+  store.set_value("pending", all);
+  return nil;
+}
+
+fn drop_state(user) {
+  let all = store.get("pending");
+  if (all == nil) {
+    return nil;
+  }
+  all[str(user)] = nil;
+  store.set_value("pending", all);
+  return nil;
+}
 
 fn first_word(text) {
   let words = split(trim(text), " ");
@@ -574,7 +600,7 @@ fn upload_start(chat, user) {
     tg.send(chat, texts.only_admins(), nil, nil, nil);
     return nil;
   }
-  upload_state[str(user)] = { step: "title", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" };
+  put_state(user, { step: "title", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" });
   tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
   return nil;
 }
@@ -638,12 +664,12 @@ fn saved_menu(chat, state) {
 fn finish_upload(chat, user, state) {
   let url = show_link(state.slug);
   tg.send(chat, texts.upload_finished(url), nil, nil, nil);
-  upload_state[str(user)] = nil;
+  drop_state(user);
   return nil;
 }
 
 fn upload_input(chat, user, message) -> bool {
-  let state = upload_state[str(user)];
+  let state = state_of(user);
   if (state == nil) {
     return false;
   }
@@ -656,7 +682,7 @@ fn upload_input(chat, user, message) -> bool {
     state.title = title;
     state.slug = catalog.slug_for(title);
     state.step = "kind";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     ask_kind(chat, state);
     return true;
   }
@@ -668,7 +694,7 @@ fn upload_input(chat, user, message) -> bool {
     state.languages = trim(message.text);
     catalog.add_languages(state.slug, [state.languages]);
     state.step = "mquality";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     ask_quality(chat, state);
     return true;
   }
@@ -681,13 +707,13 @@ fn upload_input(chat, user, message) -> bool {
     if (state.step == "seasons") {
       state.seasons = unwrap(number);
       state.step = "sseason";
-      upload_state[str(user)] = state;
+      put_state(user, state);
       season_buttons(chat, state);
       return true;
     }
     state.episodes = unwrap(number);
     state.step = "sepisode";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     episode_buttons(chat, state);
     return true;
   }
@@ -715,7 +741,7 @@ fn upload_input(chat, user, message) -> bool {
       catalog.add_file(state.slug, state.season, state.episode, state.quality, store_channel, unwrap(copied).message_id);
     }
     state.step = "saved";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     saved_menu(chat, state);
     return true;
   }
@@ -733,7 +759,7 @@ fn upload_callback(query) {
   if (query.from != nil) {
     user = query.from.id;
   }
-  let state = upload_state[str(user)];
+  let state = state_of(user);
   if (state == nil) {
     tg.answer_callback(query.id, "Start again with /upload.");
     return nil;
@@ -745,12 +771,12 @@ fn upload_callback(query) {
     tg.answer_callback(query.id, parts[1]);
     if (state.kind == "movie") {
       state.step = "languages";
-      upload_state[str(user)] = state;
+      put_state(user, state);
       ask_languages(chat, state);
       return nil;
     }
     state.step = "seasons";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     ask_seasons(chat, state);
     return nil;
   }
@@ -761,7 +787,7 @@ fn upload_callback(query) {
     }
     state.quality = parts[1];
     state.step = "file";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     tg.answer_callback(query.id, state.quality);
     ask_file(chat, state);
     return nil;
@@ -774,7 +800,7 @@ fn upload_callback(query) {
     }
     state.season = unwrap(number);
     state.step = "episodes";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     tg.answer_callback(query.id, "Season " + parts[1]);
     ask_episodes(chat, state);
     return nil;
@@ -787,7 +813,7 @@ fn upload_callback(query) {
     }
     state.episode = unwrap(number);
     state.step = "squality";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     tg.answer_callback(query.id, "Episode " + parts[1]);
     ask_quality_series(chat, state);
     return nil;
@@ -799,7 +825,7 @@ fn upload_callback(query) {
     }
     state.quality = parts[1];
     state.step = "file";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     tg.answer_callback(query.id, state.quality);
     ask_file(chat, state);
     return nil;
@@ -808,19 +834,19 @@ fn upload_callback(query) {
     tg.answer_callback(query.id, nil);
     if (state.kind == "movie") {
       state.step = "mquality";
-      upload_state[str(user)] = state;
+      put_state(user, state);
       ask_quality(chat, state);
       return nil;
     }
     state.step = "sepisode";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     episode_buttons(chat, state);
     return nil;
   }
   if (head == "use") {
     tg.answer_callback(query.id, nil);
     state.step = "sseason";
-    upload_state[str(user)] = state;
+    put_state(user, state);
     season_buttons(chat, state);
     return nil;
   }
@@ -1010,6 +1036,41 @@ fn id_command(chat, message) {
   return nil;
 }
 
+fn del_show(chat, user, args) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  let shows = store.catalog();
+  if (len(args) == 0) {
+    let names = sort(keys(shows));
+    if (len(names) == 0) {
+      tg.send(chat, " There is nothing in the catalog. ", nil, nil, nil);
+      return nil;
+    }
+    tg.send(chat, " Shows \n" + join(names, ", ") + " \n\nSend /del with one of these names.", nil, nil, nil);
+    return nil;
+  }
+  let wanted = lower(join(args, " "));
+  let hit = "";
+  for (key in keys(shows)) {
+    if (key == wanted) {
+      hit = key;
+    }
+    let entry = shows[key];
+    if (entry.title != nil and lower(trim(str(entry.title))) == wanted) {
+      hit = key;
+    }
+  }
+  if (len(hit) == 0) {
+    tg.send(chat, "No title called that. Send /del with no name to list them.", nil, nil, nil);
+    return nil;
+  }
+  catalog.remove(hit);
+  tg.send(chat, " Removed \n" + hit + ". The files stay in the storage channel.", nil, nil, nil);
+  return nil;
+}
+
 fn route(chat, message, user, text) {
   let name = command_name(first_word(text));
   let args = args_of(text);
@@ -1047,6 +1108,10 @@ fn route(chat, message, user, text) {
   }
   if (name == "/upload") {
     upload_start(chat, user);
+    return nil;
+  }
+  if (name == "/del") {
+    del_show(chat, user, args);
     return nil;
   }
   if (name == "/id") {
@@ -1161,7 +1226,7 @@ export fn handle(update) {
   if (message.text != nil) {
     let typed = trim(message.text);
     if (len(typed) > 0 and slice(typed, 0, 1) == "/") {
-      upload_state[str(user)] = nil;
+      drop_state(user);
       panel.cancel(user);
       route(chat.id, message, user, typed);
       return nil;
@@ -1171,6 +1236,10 @@ export fn handle(update) {
     return nil;
   }
   if (upload_input(chat.id, user, message)) {
+    return nil;
+  }
+  if (message.document != nil or message.video != nil or message.photo != nil or message.audio != nil) {
+    tg.send(chat.id, texts.upload_first(), nil, nil, nil);
     return nil;
   }
   keep(chat.id, message, user);
