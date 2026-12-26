@@ -255,20 +255,6 @@ export fn take_input(chat, user, message) -> bool {
     tg.send(chat, texts.admin_added(id), nil, nil, nil);
     return true;
   }
-  let found = resolve_chat(message);
-  if (is_err(found)) {
-    tg.send(chat, texts.bad_channel_input(), nil, nil, nil);
-    return true;
-  }
-  let target = unwrap(found);
-  if (action == "log_channel") {
-    store.set_value("log_channel", target.id);
-    tg.send(chat, texts.channel_set("Log channel", target.title), nil, nil, nil);
-  }
-  if (action == "store_channel") {
-    store.set_value("store_channel", target.id);
-    tg.send(chat, texts.channel_set("Storage channel", target.title), nil, nil, nil);
-  }
   if (action == "add_quality") {
     let pieces = split(str(message.text), ",");
     let list = store.get("qualities");
@@ -296,6 +282,20 @@ export fn take_input(chat, user, message) -> bool {
       tg.send(chat, "Separator set: " + text, nil, nil, nil);
     }
     return true;
+  }
+  let found = resolve_chat(message);
+  if (is_err(found)) {
+    tg.send(chat, texts.bad_channel_input(), nil, nil, nil);
+    return true;
+  }
+  let target = unwrap(found);
+  if (action == "log_channel") {
+    store.set_value("log_channel", target.id);
+    tg.send(chat, texts.channel_set("Log channel", target.title), nil, nil, nil);
+  }
+  if (action == "store_channel") {
+    store.set_value("store_channel", target.id);
+    tg.send(chat, texts.channel_set("Storage channel", target.title), nil, nil, nil);
   }
   if (action == "add_nav") {
     let line = trim(str(message.text));
