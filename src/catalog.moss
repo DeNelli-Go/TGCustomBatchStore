@@ -130,6 +130,75 @@ export fn merge_show(from, to) {
   return true;
 }
 
+export fn add_combined_language(slug, language) {
+  let entry = ensure(slug, slug, "combined");
+  if (entry.combined == nil) {
+    entry.combined = {};
+  }
+  if (entry.combined[language] == nil) {
+    entry.combined[language] = {};
+  }
+  store.save();
+  return nil;
+}
+
+export fn add_combined_file(slug, language, quality, chat, message) {
+  let entry = ensure(slug, slug, "combined");
+  if (entry.combined == nil) {
+    entry.combined = {};
+  }
+  if (entry.combined[language] == nil) {
+    entry.combined[language] = {};
+  }
+  let by_quality = entry.combined[language];
+  if (by_quality[quality] == nil) {
+    by_quality[quality] = [];
+  }
+  push(by_quality[quality], { chat: chat, message: message });
+  store.save();
+  return nil;
+}
+
+export fn combined_files(slug, language, quality) {
+  let entry = show(slug);
+  if (entry == nil or entry.combined == nil) {
+    return [];
+  }
+  let by_quality = entry.combined[language];
+  if (by_quality == nil) {
+    return [];
+  }
+  let list = by_quality[quality];
+  if (list == nil) {
+    return [];
+  }
+  return list;
+}
+
+export fn combined_languages(slug) {
+  let entry = show(slug);
+  if (entry == nil or entry.combined == nil) {
+    return [];
+  }
+  return sort(keys(entry.combined));
+}
+
+export fn combined_qualities(slug, language) {
+  let entry = show(slug);
+  if (entry == nil or entry.combined == nil) {
+    return [];
+  }
+  let by_quality = entry.combined[language];
+  if (by_quality == nil) {
+    return [];
+  }
+  return sort(keys(by_quality));
+}
+
+export fn combined_count(slug, language, quality) {
+  return len(combined_files(slug, language, quality));
+}
+
 export fn title_of(slug) {
   let entry = show(slug);
   if (entry == nil) {
