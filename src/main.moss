@@ -8,12 +8,16 @@ let failures = 0;
 
 store.boot();
 
+print("build: faster poll retry and router logging");
+
 fn register() {
   tg.call("setMyCommands", { commands: [
     { command: "start", description: "open the bot" },
     { command: "store", description: "keep what you send and get a link" },
     { command: "genlink", description: "link for one post" },
     { command: "batch", description: "link for a range of posts" },
+    { command: "upload", description: "add a movie or a series" },
+    { command: "del", description: "remove a show" },
     { command: "settings", description: "every setting" },
     { command: "id", description: "ids for you and a channel" },
     { command: "help", description: "what I do" }
@@ -34,11 +38,14 @@ if (token == nil) {
     let updates = tg.call("getUpdates", { offset: offset, timeout: 20, allowed_updates: ["message", "callback_query", "chat_join_request"] });
     if (is_err(updates)) {
       failures = failures + 1;
-      let wait = 2000 * failures;
-      if (wait > 30000) {
-        wait = 30000;
+      let wait = 500;
+      if (failures > 2) {
+        wait = 2000 * (failures - 2);
       }
-      print("poll failed: " + error_of(updates));
+      if (wait > 10000) {
+        wait = 10000;
+      }
+      print("poll failed (" + str(failures) + "): " + error_of(updates));
       sleep(wait);
     } else {
       if (failures > 0) {
