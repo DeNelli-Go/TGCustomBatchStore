@@ -985,6 +985,30 @@ fn keep(chat, message, user) {
   return nil;
 }
 
+fn merge_show(chat, user, args) {
+  if (!store.is_admin(user)) {
+    tg.send(chat, texts.only_admins(), nil, nil, nil);
+    return nil;
+  }
+  if (len(args) < 2) {
+    tg.send(chat, texts.merge_usage(), nil, nil, nil);
+    return nil;
+  }
+  let from = lower(trim(args[0]));
+  let to = lower(trim(args[1]));
+  if (catalog.show(from) == nil) {
+    tg.send(chat, texts.del_missing(from), nil, nil, nil);
+    return nil;
+  }
+  if (catalog.show(to) == nil) {
+    tg.send(chat, texts.del_missing(to), nil, nil, nil);
+    return nil;
+  }
+  catalog.merge_show(from, to);
+  tg.send(chat, texts.merge_done(from, to), nil, nil, nil);
+  return nil;
+}
+
 fn del_show(chat, user, args) {
   if (!store.is_admin(user)) {
     tg.send(chat, texts.only_admins(), nil, nil, nil);
@@ -1119,6 +1143,10 @@ fn route(chat, message, user, text) {
   }
   if (name == "/del") {
     del_show(chat, user, args);
+    return nil;
+  }
+  if (name == "/merge") {
+    merge_show(chat, user, args);
     return nil;
   }
   if (name == "/id") {
