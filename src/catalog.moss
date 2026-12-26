@@ -173,6 +173,13 @@ export fn add_file(slug, season, episode, quality, chat, message) {
   return nil;
 }
 
+export fn remove(slug) {
+  let shows = store.catalog();
+  shows[slug] = nil;
+  store.save();
+  return nil;
+}
+
 export fn seasons(slug) {
   let entry = show(slug);
   if (entry == nil) {
