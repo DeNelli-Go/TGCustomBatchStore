@@ -284,6 +284,10 @@ fn show_view(chat, message_id, slug) {
     movie_view(chat, message_id, slug);
     return nil;
   }
+  if (catalog.kind_of(slug) == "combined") {
+    combined_view(chat, message_id, slug);
+    return nil;
+  }
   season_view(chat, message_id, slug);
   return nil;
 }
@@ -510,6 +514,133 @@ fn deliver_movie(chat, message_id, slug, language, quality, user) {
   return nil;
 }
 
+fn combined_view(chat, message_id, slug) {
+  let langs = catalog.combined_languages(slug);
+  if (len(langs) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  if (len(langs) == 1) {
+    combined_quality_view(chat, message_id, slug, "0");
+    return nil;
+  }
+  let rows = [];
+  let row = [];
+  let index = 0;
+  for (language in langs) {
+    push(row, tg.button(language, "cl:" + slug + ":" + str(index)));
+    if (len(row) == 2) {
+      push(rows, row);
+      row = [];
+    }
+    index = index + 1;
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  push(rows, [tg.button("Close", "bx")]);
+  tg.send(chat, texts.combined_language_menu(catalog.title_of(slug)), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn combined_quality_view(chat, message_id, slug, index) {
+  let langs = catalog.combined_languages(slug);
+  let number = parse_number(index);
+  if (is_err(number)) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let position = unwrap(number);
+  if (position < 0 or position >= len(langs)) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let language = langs[position];
+  let quals = catalog.combined_qualities(slug, language);
+  if (len(quals) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let rows = [];
+  let row = [];
+  for (quality in quals) {
+    let count = catalog.combined_count(slug, language, quality);
+    push(row, tg.button(quality + " (" + str(count) + " files)", "cq:" + slug + ":" + str(position) + ":" + quality));
+    if (len(row) == 2) {
+      push(rows, row);
+      row = [];
+    }
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  if (len(langs) > 1) {
+    push(rows, [tg.button("Back", "sh:" + slug), tg.button("Close", "bx")]);
+  } else {
+    push(rows, [tg.button("Close", "bx")]);
+  }
+  tg.send(chat, texts.combined_quality_menu(language), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn deliver_combined(chat, message_id, slug, index, quality, user) {
+  let langs = catalog.combined_languages(slug);
+  let number = parse_number(index);
+  if (is_err(number)) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let position = unwrap(number);
+  if (position < 0 or position >= len(langs)) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let language = langs[position];
+  let files = catalog.combined_files(slug, language, quality);
+  if (len(files) == 0) {
+    tg.send(chat, texts.nothing_here(), nil, nil, nil);
+    return nil;
+  }
+  let protect = store.get("protect");
+  let silent = store.get("silent");
+  let minutes = store.get("autodelete");
+  let status = tg.send(chat, texts.fetching(), nil, nil, nil);
+  let status_id = 0;
+  if (is_ok(status)) {
+    status_id = unwrap(status).message_id;
+    autodel.schedule(chat, status_id, minutes);
+  }
+  let sent = 0;
+  let missing = 0;
+  let pace = 0;
+  if (len(files) > 20) {
+    pace = 50;
+  }
+  let index2 = 0;
+  while (index2 < len(files)) {
+    let file = files[index2];
+    let copied = copy_one(chat, file.chat, file.message, protect, silent);
+    if (is_ok(copied)) {
+      sent = sent + 1;
+      autodel.schedule(chat, unwrap(copied).message_id, minutes);
+    } else {
+      missing = missing + 1;
+      print("combined send failed: " + error_of(copied));
+    }
+    if (pace > 0) {
+      sleep(pace);
+    }
+    if (index2 < len(files) - 1 and len(str(store.get("separator"))) > 0) {
+      tg.send(chat, store.get("separator"), nil, nil, nil);
+    }
+    index2 = index2 + 1;
+  }
+  if (status_id != 0) {
+    tg.edit(chat, status_id, texts.delivered(sent, missing), nil);
+  }
+  return nil;
+}
+
 fn show_callback(query) {
   let parts = split(query.data, ":");
   let message = query.message;
@@ -540,6 +671,16 @@ fn show_callback(query) {
   if (head == "mf" and len(parts) >= 4) {
     tg.answer_callback(query.id, "Sending.");
     deliver_movie(chat, message.message_id, slug, parts[2], parts[3], user);
+    return nil;
+  }
+  if (head == "cl" and len(parts) >= 3) {
+    tg.answer_callback(query.id, nil);
+    combined_quality_view(chat, message.message_id, slug, parts[2]);
+    return nil;
+  }
+  if (head == "cq" and len(parts) >= 4) {
+    tg.answer_callback(query.id, "Sending.");
+    deliver_combined(chat, message.message_id, slug, parts[2], parts[3], user);
     return nil;
   }
   if (head == "ss" and len(parts) >= 3) {
@@ -605,7 +746,45 @@ fn upload_start(chat, user) {
 }
 
 fn ask_kind_first(chat) {
-  tg.send(chat, texts.upload_ask_kind_first(), tg.keyboard([[tg.button("Movie", "uk:movie"), tg.button("Series", "uk:series")]]), nil, nil);
+  let rows = [];
+  push(rows, [tg.button("Movie", "uk:movie"), tg.button("Series", "uk:series")]);
+  push(rows, [tg.button("Combined Files", "uk:combined")]);
+  tg.send(chat, texts.upload_ask_kind_first(), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn combined_language_list(text) {
+  let out = [];
+  for (piece in split(text, ",")) {
+    let name = trim(piece);
+    if (len(name) > 0) {
+      push(out, name);
+    }
+  }
+  return out;
+}
+
+fn ask_combined_language(chat, state) {
+  let rows = [];
+  let row = [];
+  let index = 0;
+  for (language in state.languages_list) {
+    push(row, tg.button(language, "ul:" + str(index)));
+    if (len(row) == 2) {
+      push(rows, row);
+      row = [];
+    }
+    index = index + 1;
+  }
+  if (len(row) > 0) {
+    push(rows, row);
+  }
+  tg.send(chat, texts.upload_pick_language(state.languages_text), tg.keyboard(rows), nil, nil);
+  return nil;
+}
+
+fn ask_combined_quality(chat, state) {
+  tg.send(chat, texts.upload_pick_quality(state.title, state.language), tg.keyboard(quality_rows("ucq:")), nil, nil);
   return nil;
 }
 
@@ -698,6 +877,113 @@ fn upload_input(chat, user, message) -> bool {
     ask_seasons(chat, state);
     return true;
   }
+  if (state.step == "clanguages") {
+    if (message.text == nil) {
+      tg.send(chat, texts.upload_ask_combined_languages(), nil, nil, nil);
+      return true;
+    }
+    let list = combined_language_list(message.text);
+    if (len(list) == 0) {
+      tg.send(chat, texts.upload_ask_combined_languages(), nil, nil, nil);
+      return true;
+    }
+    state.languages_list = list;
+    state.languages_text = trim(message.text);
+    state.step = "ctitle";
+    wiz_save(user, state);
+    tg.send(chat, texts.upload_ask_combined_title(), nil, nil, nil);
+    return true;
+  }
+  if (state.step == "ctitle") {
+    if (message.text == nil) {
+      tg.send(chat, texts.upload_ask_combined_title(), nil, nil, nil);
+      return true;
+    }
+    let title = trim(message.text);
+    let wanted = catalog.slug_for(title);
+    let existing = catalog.show(wanted);
+    if (existing != nil) {
+      let kind = catalog.kind_of(wanted);
+      if (kind != "combined") {
+        tg.send(chat, texts.upload_title_taken(title, kind), nil, nil, nil);
+        return true;
+      }
+    }
+    state.title = title;
+    state.slug = wanted;
+    catalog.ensure(state.slug, title, "combined");
+    for (language in state.languages_list) {
+      catalog.add_combined_language(state.slug, language);
+    }
+    state.step = "clanguage";
+    wiz_save(user, state);
+    ask_combined_language(chat, state);
+    return true;
+  }
+  if (state.step == "ccount") {
+    if (message.text == nil) {
+      tg.send(chat, texts.upload_ask_combined_count(state.title, state.language), nil, nil, nil);
+      return true;
+    }
+    let number = parse_number(trim(message.text));
+    if (is_err(number)) {
+      tg.send(chat, "Type the number of files, like 5.", nil, nil, nil);
+      return true;
+    }
+    if (unwrap(number) < 1) {
+      tg.send(chat, "Type the number of files, like 5.", nil, nil, nil);
+      return true;
+    }
+    state.target = unwrap(number);
+    state.ccount = 0;
+    state.step = "cquality";
+    wiz_save(user, state);
+    ask_combined_quality(chat, state);
+    return true;
+  }
+  if (state.step == "cfiles") {
+    let quality = state.quality;
+    let is_file = message.document != nil or message.video != nil or message.audio != nil or message.photo != nil;
+    if (is_file == false) {
+      tg.send(chat, texts.upload_send_batch(state.title, state.language, quality), nil, nil, nil);
+      return true;
+    }
+    let store_channel = store.get("store_channel");
+    if (store_channel == 0) {
+      tg.send(chat, texts.need_store_channel(), nil, nil, nil);
+      return true;
+    }
+    if (state.ccount == nil) {
+      state.ccount = 0;
+    }
+    if (state.cgroup == nil) {
+      state.cgroup = message.media_group_id;
+    }
+    if (state.cgroup != nil and message.media_group_id != nil and message.media_group_id != state.cgroup and state.ccount < state.target and state.warned == nil) {
+      state.warned = true;
+      tg.send(chat, texts.combined_short(state.ccount, state.target, quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
+    }
+    let copied = tg.copy(store_channel, chat, message.message_id, nil, nil);
+    if (is_err(copied)) {
+      tg.send(chat, texts.store_failed(error_of(copied)), nil, nil, nil);
+      return true;
+    }
+    catalog.add_combined_file(state.slug, state.language, quality, store_channel, unwrap(copied).message_id);
+    state.ccount = state.ccount + 1;
+    state.chat = chat;
+    wiz_save(user, state);
+    if (state.ccount >= state.target) {
+      state.step = "csaved";
+      wiz_save(user, state);
+      let rows = [];
+      push(rows, [tg.button("Back", "ub"), tg.button("Finish", "uf")]);
+      tg.send(chat, texts.combined_added(state.ccount, quality), tg.keyboard(rows), nil, nil);
+    }
+    return true;
+  }
+  if (state.step == "csaved") {
+    return false;
+  }
   if (state.step == "languages") {
     if (message.text == nil) {
       ask_languages(chat, state);
@@ -786,10 +1072,60 @@ fn upload_callback(query) {
     state.kind = parts[1];
     state.title = "";
     state.slug = "";
+    if (state.kind == "combined") {
+      state.languages_list = [];
+      state.languages_text = "";
+      state.step = "clanguages";
+      wiz_save(user, state);
+      tg.answer_callback(query.id, "Combined Files");
+      tg.send(chat, texts.upload_ask_combined_languages(), nil, nil, nil);
+      return nil;
+    }
     state.step = "title";
     wiz_save(user, state);
     tg.answer_callback(query.id, parts[1]);
     tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+    return nil;
+  }
+  if (head == "ul" and len(parts) >= 2) {
+    if (state.step != "clanguage") {
+      tg.answer_callback(query.id, "Start again with /upload.");
+      return nil;
+    }
+    let index = parse_number(parts[1]);
+    if (is_err(index)) {
+      tg.answer_callback(query.id, "Pick a language.");
+      return nil;
+    }
+    let position = unwrap(index);
+    if (position < 0 or position >= len(state.languages_list)) {
+      tg.answer_callback(query.id, "Pick a language.");
+      return nil;
+    }
+    state.language = state.languages_list[position];
+    state.step = "ccount";
+    state.ccount = 0;
+    state.target = 0;
+    state.cgroup = nil;
+    state.warned = nil;
+    wiz_save(user, state);
+    tg.answer_callback(query.id, state.language);
+    tg.send(chat, texts.upload_ask_combined_count(state.title, state.language), nil, nil, nil);
+    return nil;
+  }
+  if (head == "ucq" and len(parts) >= 2) {
+    if (state.step != "cquality") {
+      tg.answer_callback(query.id, "Start again with /upload.");
+      return nil;
+    }
+    state.quality = parts[1];
+    state.ccount = 0;
+    state.cgroup = nil;
+    state.chat = chat;
+    state.step = "cfiles";
+    wiz_save(user, state);
+    tg.answer_callback(query.id, state.quality);
+    tg.send(chat, texts.upload_send_batch(state.title, state.language, state.quality), nil, nil, nil);
     return nil;
   }
   if (head == "uc") {
@@ -850,6 +1186,15 @@ fn upload_callback(query) {
   }
   if (head == "ub") {
     tg.answer_callback(query.id, nil);
+    if (state.kind == "combined") {
+      state.step = "cquality";
+      state.ccount = 0;
+      state.cgroup = nil;
+      state.warned = nil;
+      wiz_save(user, state);
+      ask_combined_quality(chat, state);
+      return nil;
+    }
     if (state.kind == "movie") {
       state.step = "mquality";
       wiz_save(user, state);
@@ -869,7 +1214,7 @@ fn upload_callback(query) {
     return nil;
   }
   if (head == "uf") {
-    if (state.slug == "" or state.step == "kind" or state.step == "title") {
+    if (state.slug == "" or state.step == "kind" or state.step == "title" or state.step == "clanguages" or state.step == "ctitle" or state.step == "clanguage" or state.step == "ccount" or state.step == "cquality") {
       tg.answer_callback(query.id, "Nothing added yet.");
       return nil;
     }
@@ -1087,14 +1432,14 @@ fn batch(chat, user, args) {
 }
 
 fn id_command(chat, message) {
-  let text = "<b>Ids</b>\nChat: <code>" + str(chat) + "</code>";
+  let text = " Ids \nChat: " + str(chat) + " ";
   if (message.from != nil) {
-    text = text + "\nYou: <code>" + str(message.from.id) + "</code>";
+    text = text + "\nYou: " + str(message.from.id) + " ";
   }
   if (message.reply_to_message != nil and message.reply_to_message.forward_origin != nil) {
     let origin = message.reply_to_message.forward_origin;
     if (origin.chat != nil) {
-      text = text + "\nForwarded from: <code>" + str(origin.chat.id) + "</code>";
+      text = text + "\nForwarded from: " + str(origin.chat.id) + " ";
     }
   }
   tg.send(chat, text, nil, nil, nil);
