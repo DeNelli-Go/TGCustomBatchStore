@@ -304,7 +304,7 @@ fn movie_view(chat, message_id, slug) {
   }
   let rows = [];
   for (language in langs) {
-    push(rows, [tg.button(language, "ml:" + slug + ":" + language)]);
+    push(rows, [tg.button(menu_language_label(language), "ml:" + slug + ":" + language)]);
   }
   let text = " " + catalog.title_of(slug) + " \n" + texts.movie_language_menu(catalog.title_of(slug));
   if (message_id == 0) {
@@ -334,7 +334,11 @@ fn movie_quality_view(chat, message_id, slug, language) {
     push(rows, row);
   }
   push(rows, [tg.button("Back", "sh:" + slug)]);
-  let text = " " + catalog.title_of(slug) + " \n" + language + "\nPick a quality.";
+  let text = " " + catalog.title_of(slug) + " \n";
+  if (len(language_label(language)) > 0) {
+    text = text + language_label(language) + "\n";
+  }
+  text = text + "Pick a quality.";
   if (message_id == 0) {
     tg.send(chat, text, tg.keyboard(rows), nil, nil);
   } else {
@@ -528,7 +532,7 @@ fn combined_view(chat, message_id, slug) {
   let row = [];
   let index = 0;
   for (language in langs) {
-    push(row, tg.button(language, "cl:" + slug + ":" + str(index)));
+    push(row, tg.button(menu_language_label(language), "cl:" + slug + ":" + str(index)));
     if (len(row) == 2) {
       push(rows, row);
       row = [];
@@ -779,12 +783,13 @@ fn ask_combined_language(chat, state) {
   if (len(row) > 0) {
     push(rows, row);
   }
+  push(rows, [tg.button("Skip", "usk")]);
   tg.send(chat, texts.upload_pick_language(state.languages_text), tg.keyboard(rows), nil, nil);
   return nil;
 }
 
 fn ask_combined_quality(chat, state) {
-  tg.send(chat, texts.upload_pick_quality(state.title, state.language), tg.keyboard(quality_rows("ucq:")), nil, nil);
+  tg.send(chat, texts.upload_pick_quality(state.title, language_label(state.language)), tg.keyboard(quality_rows("ucq:")), nil, nil);
   return nil;
 }
 
@@ -793,8 +798,22 @@ fn ask_kind(chat, state) {
   return nil;
 }
 
+fn language_label(language) {
+  if (str(language) == "default") {
+    return "";
+  }
+  return str(language);
+}
+
+fn menu_language_label(language) {
+  if (str(language) == "default") {
+    return "No language";
+  }
+  return str(language);
+}
+
 fn ask_languages(chat, state) {
-  tg.send(chat, texts.upload_ask_languages(state.title), nil, nil, nil);
+  tg.send(chat, texts.upload_ask_languages(state.title), tg.keyboard([[tg.button("Skip", "usk")]]), nil, nil);
   return nil;
 }
 
@@ -922,7 +941,7 @@ fn upload_input(chat, user, message) -> bool {
   }
   if (state.step == "ccount") {
     if (message.text == nil) {
-      tg.send(chat, texts.upload_ask_combined_count(state.title, state.language), nil, nil, nil);
+      tg.send(chat, texts.upload_ask_combined_count(state.title, language_label(state.language)), nil, nil, nil);
       return true;
     }
     let number = parse_number(trim(message.text));
@@ -945,7 +964,7 @@ fn upload_input(chat, user, message) -> bool {
     let quality = state.quality;
     let is_file = message.document != nil or message.video != nil or message.audio != nil or message.photo != nil;
     if (is_file == false) {
-      tg.send(chat, texts.upload_send_batch(state.title, state.language, quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
+      tg.send(chat, texts.upload_send_batch(state.title, language_label(state.language), quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
       return true;
     }
     let store_channel = store.get("store_channel");
@@ -1087,6 +1106,30 @@ fn upload_callback(query) {
     tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
     return nil;
   }
+  if (head == "usk") {
+    if (state.step == "languages") {
+      state.languages = "default";
+      state.step = "mquality";
+      wiz_save(user, state);
+      tg.answer_callback(query.id, "No language");
+      ask_quality(chat, state);
+      return nil;
+    }
+    if (state.step == "clanguage") {
+      state.language = "default";
+      state.step = "ccount";
+      state.ccount = 0;
+      state.target = 0;
+      state.cgroup = nil;
+      state.warned = nil;
+      wiz_save(user, state);
+      tg.answer_callback(query.id, "No language");
+      tg.send(chat, texts.upload_ask_combined_count(state.title, language_label(state.language)), nil, nil, nil);
+      return nil;
+    }
+    tg.answer_callback(query.id, "Start again with /upload.");
+    return nil;
+  }
   if (head == "ul" and len(parts) >= 2) {
     if (state.step != "clanguage") {
       tg.answer_callback(query.id, "Start again with /upload.");
@@ -1110,7 +1153,7 @@ fn upload_callback(query) {
     state.warned = nil;
     wiz_save(user, state);
     tg.answer_callback(query.id, state.language);
-    tg.send(chat, texts.upload_ask_combined_count(state.title, state.language), nil, nil, nil);
+    tg.send(chat, texts.upload_ask_combined_count(state.title, language_label(state.language)), nil, nil, nil);
     return nil;
   }
   if (head == "ucq" and len(parts) >= 2) {
@@ -1125,7 +1168,7 @@ fn upload_callback(query) {
     state.step = "cfiles";
     wiz_save(user, state);
     tg.answer_callback(query.id, state.quality);
-    tg.send(chat, texts.upload_send_batch(state.title, state.language, state.quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
+    tg.send(chat, texts.upload_send_batch(state.title, language_label(state.language), state.quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
     return nil;
   }
   if (head == "uc") {
