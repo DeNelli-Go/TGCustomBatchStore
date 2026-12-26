@@ -256,6 +256,18 @@ export fn has_request(chat, user) {
   return state.requests[str(chat) + ":" + str(user)] != nil;
 }
 
+export fn drop_show(slug) {
+  let kept = {};
+  for (key in keys(state.catalog)) {
+    if (key != slug) {
+      kept[key] = state.catalog[key];
+    }
+  }
+  state.catalog = kept;
+  save();
+  return nil;
+}
+
 export fn catalog() {
   return state.catalog;
 }
