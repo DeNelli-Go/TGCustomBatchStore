@@ -38,10 +38,10 @@ export fn slug_for(title) {
   return base + "-" + str(n);
 }
 
-export fn ensure(slug, title) {
+export fn ensure(slug, title, kind) {
   let shows = store.catalog();
   if (shows[slug] == nil) {
-    shows[slug] = { title: title, seasons: {} };
+    shows[slug] = { title: title, kind: kind, languages: [], seasons: {}, files: {} };
     store.save();
   }
   return shows[slug];
@@ -51,8 +51,113 @@ export fn show(slug) {
   return store.catalog()[slug];
 }
 
+export fn title_of(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return slug;
+  }
+  if (entry.title == nil) {
+    return slug;
+  }
+  return str(entry.title);
+}
+
+export fn kind_of(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return "series";
+  }
+  if (entry.kind == nil) {
+    return "series";
+  }
+  return str(entry.kind);
+}
+
+export fn add_languages(slug, list) {
+  let entry = ensure(slug, slug, "movie");
+  let have = entry.languages;
+  if (have == nil) {
+    have = [];
+  }
+  for (name in list) {
+    if (!has(have, name)) {
+      push(have, name);
+    }
+  }
+  entry.languages = have;
+  store.save();
+  return nil;
+}
+
+export fn languages(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  if (entry.languages == nil) {
+    return [];
+  }
+  return entry.languages;
+}
+
+export fn add_movie_file(slug, language, quality, chat, message) {
+  let entry = ensure(slug, slug, "movie");
+  if (entry.files == nil) {
+    entry.files = {};
+  }
+  let by_lang = entry.files[language];
+  if (by_lang == nil) {
+    by_lang = {};
+    entry.files[language] = by_lang;
+  }
+  by_lang[quality] = { chat: chat, message: message };
+  store.save();
+  return nil;
+}
+
+export fn movie_languages(slug) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  if (entry.files == nil) {
+    return [];
+  }
+  return sort(keys(entry.files));
+}
+
+export fn movie_qualities(slug, language) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return [];
+  }
+  if (entry.files == nil) {
+    return [];
+  }
+  let by_lang = entry.files[language];
+  if (by_lang == nil) {
+    return [];
+  }
+  return sort(keys(by_lang));
+}
+
+export fn movie_file(slug, language, quality) {
+  let entry = show(slug);
+  if (entry == nil) {
+    return nil;
+  }
+  if (entry.files == nil) {
+    return nil;
+  }
+  let by_lang = entry.files[language];
+  if (by_lang == nil) {
+    return nil;
+  }
+  return by_lang[quality];
+}
+
 export fn add_file(slug, season, episode, quality, chat, message) {
-  let entry = ensure(slug, slug);
+  let entry = ensure(slug, slug, "series");
   let season_key = str(season);
   if (entry.seasons[season_key] == nil) {
     entry.seasons[season_key] = {};
@@ -73,6 +178,9 @@ export fn seasons(slug) {
   if (entry == nil) {
     return [];
   }
+  if (entry.seasons == nil) {
+    return [];
+  }
   let found = keys(entry.seasons);
   return sort(found);
 }
@@ -80,6 +188,9 @@ export fn seasons(slug) {
 export fn episodes(slug, season) {
   let entry = show(slug);
   if (entry == nil) {
+    return [];
+  }
+  if (entry.seasons == nil) {
     return [];
   }
   let season_map = entry.seasons[str(season)];
@@ -140,6 +251,9 @@ export fn qualities(slug, season, episode) {
   if (entry == nil) {
     return [];
   }
+  if (entry.seasons == nil) {
+    return [];
+  }
   let season_map = entry.seasons[str(season)];
   if (season_map == nil) {
     return [];
@@ -156,6 +270,9 @@ export fn file_at(slug, season, episode, quality) {
   if (entry == nil) {
     return nil;
   }
+  if (entry.seasons == nil) {
+    return nil;
+  }
   let season_map = entry.seasons[str(season)];
   if (season_map == nil) {
     return nil;
@@ -167,21 +284,25 @@ export fn file_at(slug, season, episode, quality) {
   return quality_map[quality];
 }
 
-export fn title_of(slug) {
+export fn total_qualities(slug) {
+  let total = 0;
   let entry = show(slug);
   if (entry == nil) {
-    return slug;
+    return 0;
   }
-  return entry.title;
-}
-
-export fn count_files(slug) {
-  let total = 0;
-  let season_list = seasons(slug);
-  for (season in season_list) {
-    let episode_list = episodes(slug, season);
-    for (episode in episode_list) {
-      total = total + len(qualities(slug, season, episode));
+  if (entry.seasons != nil) {
+    let season_list = seasons(slug);
+    for (season in season_list) {
+      let episode_list = episodes(slug, season);
+      for (episode in episode_list) {
+        total = total + len(qualities(slug, season, episode));
+      }
+    }
+  }
+  if (entry.files != nil) {
+    let lang_list = languages(slug);
+    for (language in lang_list) {
+      total = total + len(movie_qualities(slug, language));
     }
   }
   return total;
