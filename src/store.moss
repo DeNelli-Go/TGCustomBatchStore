@@ -133,6 +133,20 @@ export fn boot() {
   if (state.catalog == nil) {
     state.catalog = {};
   }
+  let kept_catalog = {};
+  let dropped = 0;
+  for (key in keys(state.catalog)) {
+    let entry = state.catalog[key];
+    if (entry != nil and entry.title != nil) {
+      kept_catalog[key] = entry;
+    } else {
+      dropped = dropped + 1;
+    }
+  }
+  state.catalog = kept_catalog;
+  if (dropped > 0) {
+    print("catalog cleanup: dropped " + str(dropped) + " empty entries");
+  }
   if (state.requests == nil) {
     state.requests = {};
   }
