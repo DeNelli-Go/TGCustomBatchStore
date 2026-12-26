@@ -2,6 +2,18 @@ module catalog;
 
 import "store.moss" as store;
 
+fn key_of(title) {
+  let text = lower(trim(str(title)));
+  text = replace(text, "_", " ");
+  text = replace(text, "-", " ");
+  text = replace(text, ".", "");
+  text = replace(text, ",", "");
+  text = replace(text, "/", " ");
+  text = replace(text, ":", " ");
+  text = replace(text, " ", "");
+  return text;
+}
+
 fn clean(title) {
   let text = lower(trim(title));
   text = replace(text, " ", "-");
@@ -16,15 +28,15 @@ fn clean(title) {
 
 export fn slug_for(title) {
   let base = clean(title);
-  let wanted = lower(trim(title));
+  let wanted = key_of(title);
   let shows = store.catalog();
   let entry = shows[base];
-  if (entry != nil and entry.title != nil and lower(trim(str(entry.title))) == wanted) {
+  if (entry != nil) {
     return base;
   }
   for (key in keys(shows)) {
     let other = shows[key];
-    if (other != nil and other.title != nil and lower(trim(str(other.title))) == wanted) {
+    if (other != nil and other.title != nil and key_of(str(other.title)) == wanted) {
       return key;
     }
   }
@@ -61,6 +73,61 @@ export fn drop_show(slug) {
   }
   store.set_catalog(kept);
   return nil;
+}
+
+export fn merge_show(from, to) {
+  if (from == to) {
+    return false;
+  }
+  let src = show(from);
+  if (src == nil) {
+    return false;
+  }
+  if (show(to) == nil) {
+    return false;
+  }
+  let dst = show(to);
+  if (dst.seasons == nil) {
+    dst.seasons = {};
+  }
+  if (src.seasons != nil) {
+    for (season_key in keys(src.seasons)) {
+      if (dst.seasons[season_key] == nil) {
+        dst.seasons[season_key] = {};
+      }
+      let from_eps = src.seasons[season_key];
+      let to_eps = dst.seasons[season_key];
+      for (episode_key in keys(from_eps)) {
+        if (to_eps[episode_key] == nil) {
+          to_eps[episode_key] = {};
+        }
+        for (quality in keys(from_eps[episode_key])) {
+          to_eps[episode_key][quality] = from_eps[episode_key][quality];
+        }
+      }
+    }
+  }
+  if (src.files != nil) {
+    if (dst.files == nil) {
+      dst.files = {};
+    }
+    for (lang in keys(src.files)) {
+      if (dst.files[lang] == nil) {
+        dst.files[lang] = {};
+      }
+      for (quality in keys(src.files[lang])) {
+        dst.files[lang][quality] = src.files[lang][quality];
+      }
+    }
+  }
+  if (src.languages != nil) {
+    for (lang in src.languages) {
+      add_languages(to, [lang]);
+    }
+  }
+  store.save();
+  drop_show(from);
+  return true;
 }
 
 export fn title_of(slug) {
