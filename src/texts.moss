@@ -5,7 +5,7 @@ export fn home() {
 }
 
 export fn help() {
-  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /del remove a show or movie from the catalog\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
+  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
 }
 
 export fn about() {
@@ -145,10 +145,6 @@ export fn upload_saved(label, quality) {
 
 export fn upload_finished(url) {
   return " Link ready \n Tap to open \n " + url + " \n\nAnyone with the link can open it.";
-}
-
-export fn upload_first() {
-  return "Send /upload first, then I will take the file for that movie or series.";
 }
 
 export fn upload_bad_number() {
