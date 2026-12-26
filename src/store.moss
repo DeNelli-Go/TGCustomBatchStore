@@ -130,6 +130,23 @@ export fn boot() {
   if (state.pending == nil or type(state.pending) != "list") {
     state.pending = [];
   }
+  if (state.wizards == nil or type(state.wizards) != "map") {
+    state.wizards = {};
+  }
+  let kept_wizards = {};
+  let stale = 0;
+  for (key in keys(state.wizards)) {
+    let one = state.wizards[key];
+    if (one != nil and one.step != nil) {
+      kept_wizards[key] = one;
+    } else {
+      stale = stale + 1;
+    }
+  }
+  state.wizards = kept_wizards;
+  if (stale > 0) {
+    print("wizard cleanup: dropped " + str(stale) + " stale entries");
+  }
   if (state.catalog == nil) {
     state.catalog = {};
   }
@@ -307,6 +324,32 @@ export fn pending() {
 
 export fn push_pending(item) {
   push(state.pending, item);
+  save();
+  return nil;
+}
+
+export fn load_wizard(user) {
+  if (state.wizards == nil) {
+    return nil;
+  }
+  return state.wizards[str(user)];
+}
+
+export fn save_wizard(user, record) {
+  if (state.wizards == nil) {
+    state.wizards = {};
+  }
+  if (record == nil) {
+    let kept = {};
+    for (key in keys(state.wizards)) {
+      if (key != str(user)) {
+        kept[key] = state.wizards[key];
+      }
+    }
+    state.wizards = kept;
+  } else {
+    state.wizards[str(user)] = record;
+  }
   save();
   return nil;
 }
