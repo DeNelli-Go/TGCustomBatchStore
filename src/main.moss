@@ -8,7 +8,7 @@ let failures = 0;
 
 store.boot();
 
-print("build: faster poll retry and router logging");
+print("build: combined files upload option");
 
 fn register() {
   tg.call("setMyCommands", { commands: [
