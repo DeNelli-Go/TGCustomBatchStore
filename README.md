@@ -27,7 +27,7 @@ Everything a file store bot normally needs a redeploy for lives in `/settings`: 
 | `/store` | keep what you send or forward, and return a link |
 | `/genlink` | link for one post: reply to a message, or pass a post link |
 | `/batch <first> <last>` | link for a range of posts |
-| `/upload` | add a series file: name, season, episode, quality, then the file |
+| `/upload` | add a movie or a series: name, Movie or Series, language or seasons and episodes, a quality, the file, then Back for more or Finish for the link |
 | `/settings` | every setting, changed in the chat |
 | `/id` | your id, the chat id, a forwarded channel id |
 | `/help` `/about` `/privacy` | the usual |
@@ -54,9 +54,13 @@ Sending a file or forwarding a post to the bot stores it and returns a link, so 
 
 A link's opens are counted, and the count is kept in the same state file.
 
-## A series
+## A movie or a series
 
-`/upload` asks the show name, then the season, then the episode, then the quality, then the file. The file is copied into the storage channel and recorded at that path, and the reply is the show link.
+`/upload` asks the name, then Movie or Series.
+
+A movie asks the language (send them comma separated, like `Malayalam, Tamil`), then offers 360p, 720p, 1080p and 4K. Each file is copied into the storage channel and recorded against that language and quality. Back returns to the qualities so the next one can be added; Finish hands over the movie link.
+
+A series asks how many seasons, offers the seasons as buttons, asks how many episodes in the chosen season, offers the episodes, then the same four qualities. Each file is recorded at that season, episode and quality. Back returns to the episodes of that season so the next one can be added, and Seasons moves back up; Finish hands over the show link. No link is given before Finish.
 
 Opening a show link works the way the reference bot does it: one message, edited in place at every step.
 
