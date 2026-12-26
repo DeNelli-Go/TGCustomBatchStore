@@ -15,7 +15,7 @@ fn wiz_get(user) {
   if (state != nil) {
     return state;
   }
-  let saved = store.load_pending(user);
+  let saved = store.load_wizard(user);
   if (saved == nil) {
     return nil;
   }
@@ -26,12 +26,12 @@ fn wiz_get(user) {
 fn wiz_save(user, state) {
   if (state == nil) {
     upload_state[str(user)] = nil;
-    store.save_pending(user, nil);
+    store.save_wizard(user, nil);
     return nil;
   }
   state.user = user;
   upload_state[str(user)] = state;
-  store.save_pending(user, state);
+  store.save_wizard(user, state);
   return nil;
 }
 
