@@ -222,17 +222,15 @@ export fn count_quality(slug, season, quality) {
 }
 
 export fn qualities_in_season(slug, season) {
-  let found = [];
+  let seen = {};
   let list = episodes(slug, season);
   for (episode in list) {
     let names = qualities(slug, season, episode);
     for (name in names) {
-      if (not has(found, name)) {
-        push(found, name);
-      }
+      seen[name] = 1;
     }
   }
-  return sort(found);
+  return sort(keys(seen));
 }
 
 export fn episodes_with_quality(slug, season, quality) {
