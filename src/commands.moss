@@ -1576,11 +1576,11 @@ export fn handle(update) {
   }
   if (update.callback_query != nil) {
     let query = update.callback_query;
-    if (query.data != nil and (slice(query.data, 0, 3) == "ss:" or slice(query.data, 0, 3) == "sh:" or slice(query.data, 0, 3) == "sq:" or slice(query.data, 0, 3) == "se:" or slice(query.data, 0, 3) == "sx:" or slice(query.data, 0, 3) == "sy:" or slice(query.data, 0, 3) == "ml:" or slice(query.data, 0, 3) == "mf:")) {
+    if (query.data != nil and (slice(query.data, 0, 3) == "ss:" or slice(query.data, 0, 3) == "sh:" or slice(query.data, 0, 3) == "sq:" or slice(query.data, 0, 3) == "se:" or slice(query.data, 0, 3) == "sx:" or slice(query.data, 0, 3) == "sy:" or slice(query.data, 0, 3) == "ml:" or slice(query.data, 0, 3) == "mf:" or slice(query.data, 0, 3) == "cl:" or slice(query.data, 0, 3) == "cq:")) {
       show_callback(query);
       return nil;
     }
-    if (query.data != nil and (slice(query.data, 0, 2) == "uk" or slice(query.data, 0, 2) == "uc" or slice(query.data, 0, 2) == "ub" or slice(query.data, 0, 2) == "uf" or slice(query.data, 0, 3) == "umq" or slice(query.data, 0, 2) == "us" or slice(query.data, 0, 2) == "ue" or slice(query.data, 0, 2) == "uq")) {
+    if (query.data != nil and (slice(query.data, 0, 2) == "uk" or slice(query.data, 0, 2) == "uc" or slice(query.data, 0, 2) == "ub" or slice(query.data, 0, 2) == "uf" or slice(query.data, 0, 3) == "umq" or slice(query.data, 0, 2) == "us" or slice(query.data, 0, 2) == "ue" or slice(query.data, 0, 2) == "uq" or slice(query.data, 0, 3) == "ul:" or slice(query.data, 0, 4) == "ucq:")) {
       upload_callback(query);
       return nil;
     }
