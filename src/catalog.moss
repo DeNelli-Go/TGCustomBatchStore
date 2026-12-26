@@ -24,7 +24,7 @@ export fn slug_for(title) {
   }
   for (key in keys(shows)) {
     let other = shows[key];
-    if (other.title != nil and lower(trim(str(other.title))) == wanted) {
+    if (other != nil and other.title != nil and lower(trim(str(other.title))) == wanted) {
       return key;
     }
   }
