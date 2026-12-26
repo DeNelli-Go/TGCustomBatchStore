@@ -599,8 +599,13 @@ fn upload_start(chat, user) {
     tg.send(chat, texts.only_admins(), nil, nil, nil);
     return nil;
   }
-  wiz_save(user, { step: "title", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" });
-  tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+  wiz_save(user, { step: "kind", kind: "", title: "", slug: "", languages: "", season: 0, episodes: 0, episode: 0, quality: "" });
+  ask_kind_first(chat);
+  return nil;
+}
+
+fn ask_kind_first(chat) {
+  tg.send(chat, texts.upload_ask_kind_first(), tg.keyboard([[tg.button("Movie", "uk:movie"), tg.button("Series", "uk:series")]]), nil, nil);
   return nil;
 }
 
@@ -641,7 +646,7 @@ fn ask_file(chat, state) {
 
 fn season_buttons(chat, state) {
   let rows = number_buttons("us:", "Season ", state.seasons);
-  push(rows, [tg.button("Cancel", "uf")]);
+  push(rows, [tg.button("Cancel", "uc")]);
   tg.send(chat, texts.upload_ask_seasons(state.title), tg.keyboard(rows), nil, nil);
   return nil;
 }
@@ -680,9 +685,16 @@ fn upload_input(chat, user, message) -> bool {
     let title = trim(message.text);
     state.title = title;
     state.slug = catalog.slug_for(title);
-    state.step = "kind";
+    catalog.ensure(state.slug, title, state.kind);
+    if (state.kind == "movie") {
+      state.step = "languages";
+      wiz_save(user, state);
+      ask_languages(chat, state);
+      return true;
+    }
+    state.step = "seasons";
     wiz_save(user, state);
-    ask_kind(chat, state);
+    ask_seasons(chat, state);
     return true;
   }
   if (state.step == "languages") {
@@ -766,17 +778,23 @@ fn upload_callback(query) {
   let parts = split(data, ":");
   let head = parts[0];
   if (head == "uk" and len(parts) >= 2) {
-    state.kind = parts[1];
-    tg.answer_callback(query.id, parts[1]);
-    if (state.kind == "movie") {
-      state.step = "languages";
-      wiz_save(user, state);
-      ask_languages(chat, state);
+    if (state.step != "kind") {
+      tg.answer_callback(query.id, "Start again with /upload.");
       return nil;
     }
-    state.step = "seasons";
+    state.kind = parts[1];
+    state.title = "";
+    state.slug = "";
+    state.step = "title";
     wiz_save(user, state);
-    ask_seasons(chat, state);
+    tg.answer_callback(query.id, parts[1]);
+    tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+    return nil;
+  }
+  if (head == "uc") {
+    wiz_save(user, nil);
+    tg.answer_callback(query.id, nil);
+    tg.send(chat, texts.upload_cancelled(), nil, nil, nil);
     return nil;
   }
   if (head == "umq" and len(parts) >= 2) {
@@ -850,6 +868,10 @@ fn upload_callback(query) {
     return nil;
   }
   if (head == "uf") {
+    if (state.slug == "" or state.step == "kind" or state.step == "title") {
+      tg.answer_callback(query.id, "Nothing added yet.");
+      return nil;
+    }
     tg.answer_callback(query.id, "Done.");
     finish_upload(chat, user, state);
     return nil;
@@ -1183,7 +1205,7 @@ export fn handle(update) {
       show_callback(query);
       return nil;
     }
-    if (query.data != nil and (slice(query.data, 0, 2) == "uk" or slice(query.data, 0, 2) == "ub" or slice(query.data, 0, 2) == "uf" or slice(query.data, 0, 3) == "umq" or slice(query.data, 0, 2) == "us" or slice(query.data, 0, 2) == "ue" or slice(query.data, 0, 2) == "uq")) {
+    if (query.data != nil and (slice(query.data, 0, 2) == "uk" or slice(query.data, 0, 2) == "uc" or slice(query.data, 0, 2) == "ub" or slice(query.data, 0, 2) == "uf" or slice(query.data, 0, 3) == "umq" or slice(query.data, 0, 2) == "us" or slice(query.data, 0, 2) == "ue" or slice(query.data, 0, 2) == "uq")) {
       upload_callback(query);
       return nil;
     }
