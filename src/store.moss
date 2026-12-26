@@ -326,6 +326,12 @@ export fn save_pending(user, record) {
   return nil;
 }
 
+export fn set_catalog(map) {
+  state.catalog = map;
+  save();
+  return nil;
+}
+
 export fn set_pending(items) {
   state.pending = items;
   save();
