@@ -734,7 +734,11 @@ fn quality_rows(prefix) {
 
 fn upload_label(state) {
   if (state.kind == "movie") {
-    return state.title + " (" + state.languages + ")";
+    let name = language_label(state.languages);
+    if (len(name) == 0) {
+      return state.title;
+    }
+    return state.title + " (" + name + ")";
   }
   return state.title + " S" + str(state.season) + "E" + str(state.episode);
 }
