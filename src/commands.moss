@@ -945,7 +945,7 @@ fn upload_input(chat, user, message) -> bool {
     let quality = state.quality;
     let is_file = message.document != nil or message.video != nil or message.audio != nil or message.photo != nil;
     if (is_file == false) {
-      tg.send(chat, texts.upload_send_batch(state.title, state.language, quality), nil, nil, nil);
+      tg.send(chat, texts.upload_send_batch(state.title, state.language, quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
       return true;
     }
     let store_channel = store.get("store_channel");
@@ -1125,7 +1125,7 @@ fn upload_callback(query) {
     state.step = "cfiles";
     wiz_save(user, state);
     tg.answer_callback(query.id, state.quality);
-    tg.send(chat, texts.upload_send_batch(state.title, state.language, state.quality), nil, nil, nil);
+    tg.send(chat, texts.upload_send_batch(state.title, state.language, state.quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
     return nil;
   }
   if (head == "uc") {
@@ -1217,6 +1217,16 @@ fn upload_callback(query) {
     if (state.slug == "" or state.step == "kind" or state.step == "title" or state.step == "clanguages" or state.step == "ctitle" or state.step == "clanguage" or state.step == "ccount" or state.step == "cquality") {
       tg.answer_callback(query.id, "Nothing added yet.");
       return nil;
+    }
+    if (state.step == "cfiles") {
+      let got = 0;
+      if (state.ccount != nil) {
+        got = state.ccount;
+      }
+      if (got < 1) {
+        tg.answer_callback(query.id, "Nothing added yet.");
+        return nil;
+      }
     }
     tg.answer_callback(query.id, "Done.");
     finish_upload(chat, user, state);
