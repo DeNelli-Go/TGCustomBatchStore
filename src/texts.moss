@@ -202,3 +202,47 @@ export fn merge_usage() {
 export fn merge_done(from, to) {
   return "Moved everything from " + from + " into " + to + ", then dropped " + from + ". The link for " + to + " now shows the whole run.";
 }
+
+export fn upload_ask_combined_languages() {
+  return " Which language or languages? \nSend them comma separated, like English, Tamil. Each language becomes its own entry.";
+}
+
+export fn upload_ask_combined_title() {
+  return " What is the title? \nCommas are fine.";
+}
+
+export fn upload_pick_language(list) {
+  return " Languages: " + list + " \nPick the one you want to work in.";
+}
+
+export fn upload_ask_combined_count(title, language) {
+  return " How many files in the " + language + " batch? \nType the number, and the batch closes once that many have arrived.";
+}
+
+export fn combined_short(arrived, target, quality) {
+  return "Only " + str(arrived) + " of " + str(target) + " arrived at " + quality + ". Keep sending, or tap Finish if that is all.";
+}
+
+export fn upload_pick_quality(title, language) {
+  return " " + title + " · " + language + " \nPick the quality for this batch.";
+}
+
+export fn upload_send_batch(title, language, quality) {
+  return " Send the files for " + title + " · " + language + " · " + quality + ".\nSend them together in one go, in the order they should be delivered.";
+}
+
+export fn combined_added(count, quality) {
+  return "Added " + str(count) + " file(s) at " + quality + ". Back for the next quality, or Finish for the link.";
+}
+
+export fn combined_language_menu(title) {
+  return " Which language?";
+}
+
+export fn combined_quality_menu(language) {
+  return " Which quality?";
+}
+
+export fn upload_title_taken(title, kind) {
+  return " " + title + " is already a " + kind + ". \nSend a different title for Combined Files.";
+}
