@@ -232,12 +232,12 @@ fn season_label(slug, season) {
   return "[" + str(span[0]) + "-" + str(span[1]) + "] Season " + season;
 }
 
-fn number_buttons(prefix, count) {
+fn number_buttons(prefix, label, count) {
   let rows = [];
   let row = [];
   let index = 1;
   while (index <= count) {
-    push(row, tg.button(str(index), prefix + str(index)));
+    push(row, tg.button(label + str(index), prefix + str(index)));
     if (len(row) == 5) {
       push(rows, row);
       row = [];
@@ -615,14 +615,14 @@ fn ask_file(chat, state) {
 }
 
 fn season_buttons(chat, state) {
-  let rows = number_buttons("us:", state.seasons);
+  let rows = number_buttons("us:", "Season ", state.seasons);
   push(rows, [tg.button("Cancel", "uf")]);
   tg.send(chat, texts.upload_ask_seasons(state.title), tg.keyboard(rows), nil, nil);
   return nil;
 }
 
 fn episode_buttons(chat, state) {
-  let rows = number_buttons("ue:", state.episodes);
+  let rows = number_buttons("ue:", "Episode ", state.episodes);
   push(rows, [tg.button("Seasons", "use")]);
   push(rows, [tg.button("Finish", "uf")]);
   tg.send(chat, texts.upload_ask_episodes(state.title, state.season), tg.keyboard(rows), nil, nil);
@@ -703,7 +703,14 @@ fn upload_input(chat, user, message) -> bool {
       return true;
     }
     if (state.kind == "movie") {
-      catalog.add_movie_file(state.slug, state.languages, state.quality, store_channel, unwrap(copied).message_id);
+      let parts = split(state.languages, ",");
+      for (part in parts) {
+        let name = trim(part);
+        if (len(name) > 0) {
+          catalog.add_languages(state.slug, [name]);
+          catalog.add_movie_file(state.slug, name, state.quality, store_channel, unwrap(copied).message_id);
+        }
+      }
     } else {
       catalog.add_file(state.slug, state.season, state.episode, state.quality, store_channel, unwrap(copied).message_id);
     }
