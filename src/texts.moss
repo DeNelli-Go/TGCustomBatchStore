@@ -5,7 +5,8 @@ export fn home() {
 }
 
 export fn help() {
-  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
+  return " Commands \n\n /start open the bot\n /upload add a movie or a series
+ /del remove a show, like /del series-a\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
 }
 
 export fn about() {
@@ -169,4 +170,20 @@ export fn episode_menu(title, season) {
 
 export fn episode_quality_menu(title, season, episode) {
   return " " + title + " \nSeason " + str(season) + ", episode " + str(episode) + ". Pick a quality.";
+}
+
+export fn upload_still_open() {
+  return "You are still adding a title. Finish it with Finish, or send /upload to start over. I did not keep that file.";
+}
+
+export fn del_usage() {
+  return "Send /del and the show name, like /del series-a. /shows is not needed: the name is the one in the link.";
+}
+
+export fn del_missing(slug) {
+  return "There is no show called " + slug + ". Nothing to delete.";
+}
+
+export fn del_done(slug) {
+  return "Deleted " + slug + ". Its link no longer works.";
 }
