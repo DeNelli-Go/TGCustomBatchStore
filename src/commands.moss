@@ -324,7 +324,7 @@ fn movie_quality_view(chat, message_id, slug, language) {
   let rows = [];
   let row = [];
   for (quality in list) {
-    push(row, tg.button(quality, "mf:" + slug + ":" + language + ":" + quality));
+    push(row, tg.button(menu_quality_label(quality), "mf:" + slug + ":" + language + ":" + quality));
     if (len(row) == 2) {
       push(rows, row);
       row = [];
@@ -376,7 +376,7 @@ fn quality_view(chat, message_id, slug, season) {
   let row = [];
   for (quality in list) {
     let count = catalog.count_quality(slug, season, quality);
-    push(row, tg.button(quality + " (" + str(count) + " Eps)", "sq:" + slug + ":" + season + ":" + quality));
+    push(row, tg.button(menu_quality_label(quality) + " (" + str(count) + " Eps)", "sq:" + slug + ":" + season + ":" + quality));
     if (len(row) == 2) {
       push(rows, row);
       row = [];
@@ -569,7 +569,7 @@ fn combined_quality_view(chat, message_id, slug, index) {
   let row = [];
   for (quality in quals) {
     let count = catalog.combined_count(slug, language, quality);
-    push(row, tg.button(quality + " (" + str(count) + " files)", "cq:" + slug + ":" + str(position) + ":" + quality));
+    push(row, tg.button(menu_quality_label(quality) + " (" + str(count) + " files)", "cq:" + slug + ":" + str(position) + ":" + quality));
     if (len(row) == 2) {
       push(rows, row);
       row = [];
@@ -757,6 +757,7 @@ fn ask_kind_first(chat) {
   let rows = [];
   push(rows, [tg.button("Movie", "uk:movie"), tg.button("Series", "uk:series")]);
   push(rows, [tg.button("Combined Files", "uk:combined")]);
+  push(rows, [tg.button("Skip", "uks")]);
   tg.send(chat, texts.upload_ask_kind_first(), tg.keyboard(rows), nil, nil);
   return nil;
 }
@@ -793,7 +794,9 @@ fn ask_combined_language(chat, state) {
 }
 
 fn ask_combined_quality(chat, state) {
-  tg.send(chat, texts.upload_pick_quality(state.title, language_label(state.language)), tg.keyboard(quality_rows("ucq:")), nil, nil);
+  let rows = quality_rows("ucq:");
+  push(rows, [tg.button("Skip", "uqk")]);
+  tg.send(chat, texts.upload_pick_quality(state.title, language_label(state.language)), tg.keyboard(rows), nil, nil);
   return nil;
 }
 
@@ -816,6 +819,26 @@ fn menu_language_label(language) {
   return str(language);
 }
 
+fn menu_quality_label(quality) {
+  if (str(quality) == "default") {
+    return "No quality";
+  }
+  return str(quality);
+}
+
+fn next_episode(slug, season) {
+  let top = 0;
+  for (episode in catalog.episodes(slug, season)) {
+    let number = parse_number(str(episode));
+    if (is_ok(number)) {
+      if (unwrap(number) > top) {
+        top = unwrap(number);
+      }
+    }
+  }
+  return top + 1;
+}
+
 fn ask_languages(chat, state) {
   tg.send(chat, texts.upload_ask_languages(state.title), tg.keyboard([[tg.button("Skip", "usk")]]), nil, nil);
   return nil;
@@ -832,12 +855,16 @@ fn ask_episodes(chat, state) {
 }
 
 fn ask_quality(chat, state) {
-  tg.send(chat, texts.upload_ask_quality(upload_label(state)), tg.keyboard(quality_rows("umq:")), nil, nil);
+  let rows = quality_rows("umq:");
+  push(rows, [tg.button("Skip", "uqk")]);
+  tg.send(chat, texts.upload_ask_quality(upload_label(state)), tg.keyboard(rows), nil, nil);
   return nil;
 }
 
 fn ask_quality_series(chat, state) {
-  tg.send(chat, texts.upload_ask_quality(upload_label(state)), tg.keyboard(quality_rows("uq:")), nil, nil);
+  let rows = quality_rows("uq:");
+  push(rows, [tg.button("Skip", "uqk")]);
+  tg.send(chat, texts.upload_ask_quality(upload_label(state)), tg.keyboard(rows), nil, nil);
   return nil;
 }
 
@@ -848,6 +875,7 @@ fn ask_file(chat, state) {
 
 fn season_buttons(chat, state) {
   let rows = number_buttons("us:", "Season ", state.seasons);
+  push(rows, [tg.button("Skip", "uss")]);
   push(rows, [tg.button("Cancel", "uc")]);
   tg.send(chat, texts.upload_ask_seasons(state.title), tg.keyboard(rows), nil, nil);
   return nil;
@@ -855,6 +883,7 @@ fn season_buttons(chat, state) {
 
 fn episode_buttons(chat, state) {
   let rows = number_buttons("ue:", "Episode ", state.episodes);
+  push(rows, [tg.button("Skip", "ues")]);
   push(rows, [tg.button("Seasons", "use")]);
   push(rows, [tg.button("Finish", "uf")]);
   tg.send(chat, texts.upload_ask_episodes(state.title, state.season), tg.keyboard(rows), nil, nil);
@@ -1108,6 +1137,69 @@ fn upload_callback(query) {
     wiz_save(user, state);
     tg.answer_callback(query.id, parts[1]);
     tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+    return nil;
+  }
+  if (head == "uks") {
+    if (state.step != "kind") {
+      tg.answer_callback(query.id, "Start again with /upload.");
+      return nil;
+    }
+    state.kind = "movie";
+    state.title = "";
+    state.slug = "";
+    state.step = "title";
+    wiz_save(user, state);
+    tg.answer_callback(query.id, "Movie");
+    tg.send(chat, texts.upload_ask_title(), nil, nil, nil);
+    return nil;
+  }
+  if (head == "uqk") {
+    if (state.step == "mquality" or state.step == "squality") {
+      state.quality = "default";
+      state.step = "file";
+      wiz_save(user, state);
+      tg.answer_callback(query.id, "No quality");
+      ask_file(chat, state);
+      return nil;
+    }
+    if (state.step == "cquality") {
+      state.quality = "default";
+      state.ccount = 0;
+      state.cgroup = nil;
+      state.warned = nil;
+      state.chat = chat;
+      state.step = "cfiles";
+      wiz_save(user, state);
+      tg.answer_callback(query.id, "No quality");
+      tg.send(chat, texts.upload_send_batch(state.title, language_label(state.language), state.quality), tg.keyboard([[tg.button("Finish", "uf")]]), nil, nil);
+      return nil;
+    }
+    tg.answer_callback(query.id, "Start again with /upload.");
+    return nil;
+  }
+  if (head == "uss") {
+    if (state.step != "sseason") {
+      tg.answer_callback(query.id, "Start again with /upload.");
+      return nil;
+    }
+    state.seasons = 1;
+    state.season = 1;
+    state.step = "episodes";
+    wiz_save(user, state);
+    tg.answer_callback(query.id, "Season 1");
+    ask_episodes(chat, state);
+    return nil;
+  }
+  if (head == "ues") {
+    if (state.step != "sepisode") {
+      tg.answer_callback(query.id, "Start again with /upload.");
+      return nil;
+    }
+    state.episode = next_episode(state.slug, state.season);
+    state.step = "squality";
+    wiz_save(user, state);
+    tg.answer_callback(query.id, "Episode " + str(state.episode));
+    ask_quality_series(chat, state);
     return nil;
   }
   if (head == "usk") {
