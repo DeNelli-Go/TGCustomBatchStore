@@ -20,6 +20,7 @@ fn register() {
     { command: "del", description: "remove a show" },
     { command: "settings", description: "every setting" },
     { command: "id", description: "ids for you and a channel" },
+    { command: "donate", description: "keep me running" },
     { command: "help", description: "what I do" }
   ] });
   tg.call("setMyShortDescription", { short_description: "TGCustomBatchStore: keep a file, share a link that does not expire." });

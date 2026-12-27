@@ -1603,6 +1603,16 @@ fn batch(chat, user, args) {
   return nil;
 }
 
+fn donate_callback(query) {
+  let held = query.message;
+  if (held == nil) {
+    return nil;
+  }
+  tg.answer_callback(query.id, nil);
+  tg.edit(held.chat.id, held.message_id, texts.donate_crypto(), tg.keyboard([[tg.url_button("Github Sponsors", texts.donate_link())]]));
+  return nil;
+}
+
 fn id_command(chat, message) {
   let text = " Ids \nChat: " + str(chat) + " ";
   if (message.from != nil) {
@@ -1628,6 +1638,10 @@ fn route(chat, message, user, text) {
   }
   if (name == "/help") {
     tg.send(chat, texts.help(), nil, nil, nil);
+    return nil;
+  }
+  if (name == "/donate") {
+    tg.send(chat, texts.donate(), tg.keyboard([[tg.url_button("Github Sponsors", texts.donate_link()), tg.button("Cryptocurrency", "donate_crypto")]]), nil, nil);
     return nil;
   }
   if (name == "/about") {
@@ -1754,6 +1768,10 @@ export fn handle(update) {
     }
     if (query.data != nil and (slice(query.data, 0, 2) == "uk" or slice(query.data, 0, 2) == "uc" or slice(query.data, 0, 2) == "ub" or slice(query.data, 0, 2) == "uf" or slice(query.data, 0, 3) == "umq" or slice(query.data, 0, 2) == "us" or slice(query.data, 0, 2) == "ue" or slice(query.data, 0, 2) == "uq" or slice(query.data, 0, 3) == "ul:" or slice(query.data, 0, 4) == "ucq:")) {
       upload_callback(query);
+      return nil;
+    }
+    if (query.data != nil and query.data == "donate_crypto") {
+      donate_callback(query);
       return nil;
     }
     if (query.data != nil and is_batch_action(query.data)) {

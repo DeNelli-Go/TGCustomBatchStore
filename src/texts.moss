@@ -5,7 +5,7 @@ export fn home() {
 }
 
 export fn help() {
-  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /del remove a show, like /del series-a\n /merge fold one show into another, like /merge series-b-2 series-b\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /about what I am built with\n /privacy what I keep";
+  return " Commands \n\n /start open the bot\n /upload add a movie or a series\n /del remove a show, like /del series-a\n /merge fold one show into another, like /merge series-b-2 series-b\n /store keep what you send me and get a link\n /genlink link for one post, as a reply or with a post link\n /batch link for a range, like /batch first_link last_link\n /settings every setting, changed right here\n /id your id, this chat's id, a forwarded channel's id\n /donate keep me running\n /about what I am built with\n /privacy what I keep";
 }
 
 export fn about() {
@@ -274,4 +274,16 @@ export fn upload_title_taken(title, kind) {
 
 export fn upload_title_taken_kind(title, kind) {
   return " " + title + " is already a " + kind + ". \nSend a different title.";
+}
+
+export fn donate() {
+  return "Hey, thanks for wanting to donate! TGCustomBatchStore is entirely run by volunteers, so this means a lot.\nWe accept the following donation methods:";
+}
+
+export fn donate_crypto() {
+  return "We currently accept the following cryptocurrencies.\nIf you need us to add another one, let us know and we can investigate adding it to the list.\n\nBTC: bc1q2f3yvgcq4nuqf7dlr93dznmy23g62ukqfp58q3\nUSDT (TON): UQCZovBTkyX5K-dQlLvnJJ0MzHDqi8jEErC9uvHbvC7R8sD6\nUSDT (ERC20): 0xC81ECC9cAA50F6b13FBB7217Dfe3f99143C12037\nUSDT (SOL): 6ppDdEPDc6QGwQpwLTYTLMjhWqd9TUZWwgDCRv5fyNt8\nUSDT (TRC20): TVW4B77jsPdwoq6E213xao9T4JKuwWefQZ";
+}
+
+export fn donate_link() {
+  return "https://github.com/sponsors/shamilhabeebnelli";
 }
