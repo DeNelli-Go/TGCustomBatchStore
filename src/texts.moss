@@ -144,10 +144,16 @@ export fn upload_ask_quality(label) {
 }
 
 export fn upload_ask_file(label, quality) {
+  if (str(quality) == "default") {
+    return "Now send the file for " + label + ".";
+  }
   return "Now send the file for " + label + " " + quality + ".";
 }
 
 export fn upload_saved(label, quality) {
+  if (str(quality) == "default") {
+    return " Saved \n" + label + "\nAdd another with Back, or press Finish to get the link.";
+  }
   return " Saved \n" + label + " " + quality + "\nAdd another with Back, or press Finish to get the link.";
 }
 
@@ -223,6 +229,9 @@ export fn upload_ask_combined_count(title, language) {
 }
 
 export fn combined_short(arrived, target, quality) {
+  if (str(quality) == "default") {
+    return "Only " + str(arrived) + " of " + str(target) + " arrived. Keep sending, or tap Finish if that is all.";
+  }
   return "Only " + str(arrived) + " of " + str(target) + " arrived at " + quality + ". Keep sending, or tap Finish if that is all.";
 }
 
@@ -234,13 +243,20 @@ export fn upload_pick_quality(title, language) {
 }
 
 export fn upload_send_batch(title, language, quality) {
-  if (len(str(language)) == 0) {
-    return " Send the files for " + title + " · " + quality + ".\nSend them together in one go, in the order they should be delivered.";
+  let label = str(title);
+  if (len(str(language)) > 0) {
+    label = label + " · " + language;
   }
-  return " Send the files for " + title + " · " + language + " · " + quality + ".\nSend them together in one go, in the order they should be delivered.";
+  if (str(quality) != "default") {
+    label = label + " · " + quality;
+  }
+  return " Send the files for " + label + ".\nSend them together in one go, in the order they should be delivered.";
 }
 
 export fn combined_added(count, quality) {
+  if (str(quality) == "default") {
+    return "Added " + str(count) + " file(s). Back for the next quality, or Finish for the link.";
+  }
   return "Added " + str(count) + " file(s) at " + quality + ". Back for the next quality, or Finish for the link.";
 }
 
