@@ -266,21 +266,30 @@ try {
   check("a flood wait is retried instead of dropping the message", copies().length - copiesBeforeBatch >= 4, String(copies().length - copiesBeforeBatch));
 
   await push(textMessage(1001, 1001, "/upload"));
-  await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("What is the show called")));
+  await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("What are you adding")));
+  await push(callback(1001, 1001, "uk:series", 55));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("What is it called")));
   await push(textMessage(1001, 1001, "Breaking Bad"));
-  await waitFor(() => sent().find((m) => m.text && m.text.includes("Season number for")));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("How many seasons")));
   await push(textMessage(1001, 1001, "1"));
-  await waitFor(() => sent().find((m) => m.text && m.text.includes("Episode number in")));
+  await waitFor(() => sent().find((m) => JSON.stringify(m.reply_markup || {}).includes("us:1")));
+  await push(callback(1001, 1001, "us:1", 55));
+  await waitFor(() => sent().find((m) => m.text && m.text.includes("How many episodes")));
   await push(textMessage(1001, 1001, "1"));
-  const qualityAsk = await waitFor(() => sent().find((m) => m.text && m.text.includes("Quality for")));
-  check("upload asks season, episode then quality", !!qualityAsk && JSON.stringify(qualityAsk.reply_markup || {}).includes("uq:720p"), JSON.stringify(qualityAsk && qualityAsk.reply_markup));
+  await waitFor(() => sent().find((m) => JSON.stringify(m.reply_markup || {}).includes("ue:1")));
+  await push(callback(1001, 1001, "ue:1", 55));
+  const qualityAsk = await waitFor(() => sent().find((m) => m.text && m.text.includes("Pick a quality")));
+  check("upload asks the title, the counts, the pickers then the quality", !!qualityAsk && JSON.stringify(qualityAsk.reply_markup || {}).includes("uq:720p"), JSON.stringify(qualityAsk && qualityAsk.reply_markup));
   await push(callback(1001, 1001, "uq:720p", 55));
   const fileAsk = await waitFor(() => sent().find((m) => m.text && m.text.includes("Now send the file")));
   check("upload then asks for the file", !!fileAsk, JSON.stringify(lastSentTo(1001)));
   await push({ message: { message_id: 6100, date: 1, chat: { id: 1001, type: "private" }, from: { id: 1001, first_name: "Admin" }, video: { file_id: "v1", duration: 10, width: 1, height: 1 } } });
   const saved = await waitFor(() => sent().find((m) => m.text && m.text.includes("Saved")));
-  check("the file is stored under the path and a show link comes back", !!saved && /start=/.test(saved.text), JSON.stringify(lastSentTo(1001)));
-  const showToken = saved ? (saved.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
+  check("the file is stored under the path and the saved menu comes back", !!saved && JSON.stringify(saved.reply_markup || {}).includes('"uf"'), JSON.stringify(lastSentTo(1001)));
+  const beforeShowLink = sent().length;
+  await push(callback(1001, 1001, "uf", 56));
+  const showLink = await waitFor(() => sent().slice(beforeShowLink).find((m) => m.text && m.text.includes("Link ready")));
+  const showToken = showLink ? (showLink.text.match(/[?&]start=([A-Za-z0-9_-]+)/) || [])[1] || "" : "";
   const stateAfterUpload = state();
   check("the catalog holds the file at show/season/episode/quality", !!(stateAfterUpload.catalog["breaking-bad"] || {}).seasons, JSON.stringify(stateAfterUpload.catalog).slice(0, 200));
 
@@ -340,7 +349,7 @@ try {
   check("an unknown command gets a plain answer", !!unknown, JSON.stringify(lastSentTo(3003)));
 
   await push(textMessage(1001, 1001, "/id"));
-  const ids = await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("<b>Ids</b>")));
+  const ids = await waitFor(() => sent().find((m) => String(m.chat_id) === "1001" && m.text && m.text.includes("Ids")));
   check("/id answers with the chat id", !!ids, JSON.stringify(lastSentTo(1001)));
 } catch (error) {
   check("the run finished without a crash", false, String(error));
