@@ -271,3 +271,7 @@ export fn combined_quality_menu(language) {
 export fn upload_title_taken(title, kind) {
   return " " + title + " is already a " + kind + ". \nSend a different title for Combined Files.";
 }
+
+export fn upload_title_taken_kind(title, kind) {
+  return " " + title + " is already a " + kind + ". \nSend a different title.";
+}
