@@ -321,6 +321,21 @@ fn movie_quality_view(chat, message_id, slug, language) {
     tg.send(chat, texts.nothing_here(), nil, nil, nil);
     return nil;
   }
+  if (len(list) == 1 and str(list[0]) == "default") {
+    let rows = [];
+    push(rows, [tg.button("Send", "mf:" + slug + ":" + language + ":" + str(list[0]))]);
+    let text = " " + catalog.title_of(slug) + " \n";
+    if (len(language_label(language)) > 0) {
+      text = text + language_label(language) + "\n";
+    }
+    text = text + "Tap Send to get the file.";
+    if (message_id == 0) {
+      tg.send(chat, text, tg.keyboard(rows), nil, nil);
+    } else {
+      tg.edit(chat, message_id, text, tg.keyboard(rows));
+    }
+    return nil;
+  }
   let rows = [];
   let row = [];
   for (quality in list) {
@@ -915,8 +930,16 @@ fn upload_input(chat, user, message) -> bool {
       return true;
     }
     let title = trim(message.text);
+    let wanted = catalog.slug_for(title);
+    if (catalog.show(wanted) != nil) {
+      let already = catalog.kind_of(wanted);
+      if (already != state.kind) {
+        tg.send(chat, texts.upload_title_taken_kind(title, already), nil, nil, nil);
+        return true;
+      }
+    }
     state.title = title;
-    state.slug = catalog.slug_for(title);
+    state.slug = wanted;
     catalog.ensure(state.slug, title, state.kind);
     if (state.kind == "movie") {
       state.step = "languages";
